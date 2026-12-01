@@ -1,0 +1,19 @@
+[Unit]
+Description=Copy Count - contador de copias por impresora
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Usuario temporal sin privilegios; la base de datos queda en /var/lib/copy-count
+DynamicUser=yes
+StateDirectory=copy-count
+ExecStart=/usr/bin/copy-count -addr 127.0.0.1:8080 -db /var/lib/copy-count/copy-count.db
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
