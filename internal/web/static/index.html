@@ -52,6 +52,18 @@ button.del{background:transparent;color:var(--err);border-color:var(--line)}
 </section>
 
 <section>
+  <h2>Buscar impresoras en la red</h2>
+  <div class="row">
+    <label>Comunidad SNMP <input id="dcomm" value="public" size="10"></label>
+    <label>Rango (opcional) <input id="dcidr" placeholder="automático, ej. 192.168.1.0/24"></label>
+    <button id="dscan">Buscar impresoras</button>
+    <span id="dprog" class="mut"></span>
+  </div>
+  <div id="dres" style="margin-top:10px"></div>
+  <p class="mut">Solo se buscan equipos de tu red local (direcciones privadas), con un límite de 1024 direcciones por búsqueda.</p>
+</section>
+
+<section>
   <h2>Agregar impresora</h2>
   <form id="addform" class="row">
     <label>Nombre <input name="name" required placeholder="Recepción"></label>
@@ -133,6 +145,33 @@ document.addEventListener('submit',async e=>{
   for(const k of['total','color','mono'])if(f.get(k)!=='')b[k]=+f.get(k);
   try{await api(`/api/printers/${e.target.dataset.id}/readings`,{method:'POST',body:b});toast('Lectura guardada');refresh()}catch(err){toast(err.message)}
 });
+let DEVS=[],dtimer=null;
+function renderDevs(st){
+  const n=st.devices.length;
+  $('#dprog').textContent=st.state==='running'?`Buscando… ${st.scanned}/${st.total}`:st.state==='done'?`Terminó: ${n} encontrada${n===1?'':'s'}`:'';
+  let h='';
+  if(st.state==='done'&&!n)h='<div class="empty">No se encontraron impresoras. Revisa que estén encendidas, en la misma red y con SNMP activo; también puedes agregarlas a mano abajo.</div>';
+  if(n)h='<table><tr><th>Dirección</th><th>Modelo</th><th>Marca / perfil</th><th>Lectura</th><th></th></tr>'+st.devices.map((d,i)=>`<tr><td>${esc(d.host)}</td><td>${esc(d.name||'—')}</td><td>${d.brand?esc(d.brand):'<span class="mut">sin reconocer</span>'}</td><td>${d.snmp?'Automática (SNMP)':'<span class="mut">Sin SNMP: captura manual</span>'}</td><td>${d.added?'<span class="mut">Ya agregada</span>':`<button data-add="${i}">Agregar</button>`}</td></tr>`).join('')+'</table>';
+  if(st.error)h+=`<div class="err">${esc(st.error)}</div>`;
+  $('#dres').innerHTML=h;DEVS=st.devices;
+}
+async function pollDisc(){
+  try{const st=await api('/api/discover');renderDevs(st);
+    if(st.state==='running'){dtimer=setTimeout(pollDisc,1000)}else{dtimer=null;$('#dscan').disabled=false}}
+  catch(e){$('#dscan').disabled=false;toast(e.message)}
+}
+$('#dscan').onclick=async()=>{
+  $('#dscan').disabled=true;
+  try{await api('/api/discover',{method:'POST',body:{community:$('#dcomm').value.trim(),cidr:$('#dcidr').value.trim()}});pollDisc()}
+  catch(e){$('#dscan').disabled=false;toast(e.message)}
+};
+document.addEventListener('click',async e=>{
+  const i=e.target.dataset.add;if(i==null)return;
+  const d=DEVS[+i];
+  const b=d.snmp?{name:d.name||d.host,mode:'snmp',host:d.host,community:$('#dcomm').value.trim()||'public',profile:d.profile||'auto'}:{name:d.name||d.host,mode:'manual'};
+  try{await api('/api/printers',{method:'POST',body:b});toast('Impresora agregada');await refresh();pollDisc()}catch(err){toast(err.message)}
+});
+api('/api/discover').then(st=>{if(st.state!=='idle'){renderDevs(st);if(st.state==='running'){$('#dscan').disabled=true;pollDisc()}}}).catch(()=>{});
 const af=$('#addform');
 function syncForm(){
   const snmp=af.mode.value==='snmp';

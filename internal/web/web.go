@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"net"
 	"net/http"
 	"strconv"
 	"time"
 
+	"github.com/slevenlio27/copy-count/internal/discover"
 	"github.com/slevenlio27/copy-count/internal/export"
 	"github.com/slevenlio27/copy-count/internal/poller"
 	"github.com/slevenlio27/copy-count/internal/profiles"
@@ -21,9 +23,16 @@ import (
 //go:embed static
 var staticFS embed.FS
 
+// Discoverer busca impresoras en la red (la implementa discover.Scanner).
+type Discoverer interface {
+	Start(community, cidr string) error
+	Status() discover.Status
+}
+
 type Server struct {
-	St  *store.Store
-	Now func() time.Time
+	St   *store.Store
+	Now  func() time.Time
+	Disc Discoverer // nil: se crea el buscador estándar
 }
 
 func (s *Server) now() time.Time {
@@ -35,6 +44,9 @@ func (s *Server) now() time.Time {
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	if s.Disc == nil {
+		s.Disc = discover.New()
+	}
 	sub, _ := fs.Sub(staticFS, "static")
 	mux.Handle("GET /", http.FileServer(http.FS(sub)))
 	mux.HandleFunc("GET /api/printers", s.listPrinters)
@@ -44,6 +56,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/printers/{id}/readings", s.manualReading)
 	mux.HandleFunc("GET /api/profiles", s.listProfiles)
 	mux.HandleFunc("POST /api/detect", s.detect)
+	mux.HandleFunc("POST /api/discover", s.startDiscover)
+	mux.HandleFunc("GET /api/discover", s.discoverStatus)
 	mux.HandleFunc("GET /api/summary", s.summary)
 	mux.HandleFunc("GET /api/export.xlsx", s.exportXLSX)
 	return jsonOnly(mux)
@@ -128,6 +142,45 @@ func (s *Server) detect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ok(w, map[string]any{"profile": d.Profile, "recognized": d.Recognized, "sysObjectId": d.SysObjectID, "descr": d.Descr, "model": d.Model})
+}
+
+func (s *Server) startDiscover(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Community, CIDR string }
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&in); err != nil && r.ContentLength != 0 {
+		fail(w, 400, "JSON inválido")
+		return
+	}
+	switch err := s.Disc.Start(in.Community, in.CIDR); err {
+	case nil:
+		w.WriteHeader(http.StatusAccepted)
+		s.discoverStatus(w, r)
+	case discover.ErrBusy:
+		fail(w, 409, err.Error())
+	case discover.ErrCooldown:
+		w.Header().Set("Retry-After", "10")
+		fail(w, 429, err.Error())
+	default:
+		fail(w, 400, err.Error())
+	}
+}
+
+// discoverStatus devuelve el avance y marca las impresoras que ya están registradas.
+func (s *Server) discoverStatus(w http.ResponseWriter, r *http.Request) {
+	st := s.Disc.Status()
+	have := map[string]bool{}
+	if ps, err := s.St.Printers(); err == nil {
+		for _, p := range ps {
+			h := p.Host
+			if hh, _, err := net.SplitHostPort(h); err == nil {
+				h = hh
+			}
+			have[h] = true
+		}
+	}
+	for i := range st.Devices {
+		st.Devices[i].Added = have[st.Devices[i].Host]
+	}
+	ok(w, st)
 }
 
 func pathID(r *http.Request) (int64, bool) {

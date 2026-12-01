@@ -62,6 +62,16 @@ Para una impresora en modo SNMP, pulsa **Leer ahora** para tomar una lectura en 
 
 Para quitar una impresora, pulsa **Quitar**. Se borra también su historial.
 
+### Buscar impresoras en la red
+
+En vez de escribir la IP, pulsa **Buscar impresoras** (bloque **Buscar impresoras en la red**). Copy Count recorre las subredes de tu equipo preguntando por SNMP y, además, escucha los anuncios de impresoras (mDNS/Bonjour). La lista muestra dirección, modelo, marca detectada y si se puede leer sola; pulsa **Agregar** para registrarla con el perfil detectado.
+
+- **Comunidad SNMP**: por defecto `public`. Cámbiala si tu red usa otra.
+- **Rango (opcional)**: por ejemplo `192.168.1.0/24`. Vacío = las subredes de tu equipo.
+- Límites de seguridad: solo redes privadas (192.168.x.x, 10.x.x.x, 172.16–31.x.x), máximo 1024 direcciones, una búsqueda a la vez y una pausa de 10 segundos entre búsquedas.
+- Las impresoras que solo aparecen por mDNS (sin SNMP) se agregan en modo **captura manual**.
+- Si no aparece tu impresora: verifica que esté encendida, en la misma red (no en una red de invitados) y con SNMP activo.
+
 ## 4. Perfiles SNMP y OID personalizados
 
 Un **OID** es la dirección de un contador dentro de la impresora. Copy Count necesita saber qué OID leer.
