@@ -28,6 +28,7 @@ button.del{background:transparent;color:var(--err);border-color:var(--line)}
 .empty{color:var(--mut);padding:12px 0}
 #msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px;display:none}
 .hide{display:none}
+body.viewer .vh{display:none}
 .sup{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:4px}
 .sup .bar{flex:0 0 140px;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
 .sup .bar i{display:block;height:100%}
@@ -78,6 +79,24 @@ button.del{background:transparent;color:var(--err);border-color:var(--line)}
   <p class="mut" style="margin-bottom:0"><span class="sw" style="background:var(--col);margin-left:0"></span>Color<span class="sw" style="background:var(--bn)"></span>Blanco y negro<span class="sw" style="background:var(--uns)"></span>Sin desglose (la impresora solo informa el total)</p>
 </section>
 
+<section id="usersec" class="hide">
+  <h2>Usuarios del panel</h2>
+  <div id="userlist"></div>
+  <form id="userform" class="row" style="margin-top:10px">
+    <label>Usuario <input name="username" autocomplete="off" required></label>
+    <label>Contraseña <input name="password" type="password" autocomplete="new-password" required placeholder="mín. 8 caracteres"></label>
+    <label>Rol <select name="role"><option value="viewer">Solo consulta</option><option value="admin">Administrador</option></select></label>
+    <button>Agregar usuario</button>
+  </form>
+  <h3 style="font-size:14px;margin:16px 0 8px">Cambiar mi contraseña</h3>
+  <form id="mypass" class="row">
+    <label>Contraseña actual <input name="current" type="password" autocomplete="current-password" required></label>
+    <label>Nueva contraseña <input name="password" type="password" autocomplete="new-password" required></label>
+    <button>Cambiar</button>
+  </form>
+  <p class="mut">Al cambiar una contraseña se cierran las demás sesiones de ese usuario. Tras 5 intentos fallidos el acceso se bloquea 5 minutos.</p>
+</section>
+
 <section>
   <h2>Reportes por usuario y departamento</h2>
   <div class="row">
@@ -114,7 +133,7 @@ button.del{background:transparent;color:var(--err);border-color:var(--line)}
   <div id="rules" style="margin-top:8px"></div>
 </section>
 
-<section>
+<section class="vh">
   <h2>Correo y exportes programados</h2>
   <form id="notform">
     <div class="row">
@@ -161,7 +180,7 @@ button.del{background:transparent;color:var(--err);border-color:var(--line)}
   <div id="printers"></div>
 </section>
 
-<section>
+<section class="vh">
   <h2>Buscar impresoras en la red</h2>
   <div class="row">
     <label>Comunidad SNMP <input id="dcomm" value="public" size="10"></label>
@@ -173,7 +192,7 @@ button.del{background:transparent;color:var(--err);border-color:var(--line)}
   <p class="mut">Solo se buscan equipos de tu red local (direcciones privadas), con un límite de 1024 direcciones por búsqueda.</p>
 </section>
 
-<section>
+<section class="vh">
   <h2>Agregar impresora</h2>
   <form id="addform" class="row">
     <label>Nombre <input name="name" required placeholder="Recepción"></label>
@@ -202,9 +221,11 @@ function toast(t){const m=$('#msg');m.textContent=t;m.style.display='block';setT
 async function api(path,opt={}){
   const r=await fetch(path,{...opt,headers:{'Content-Type':'application/json'},body:opt.body&&JSON.stringify(opt.body)});
   const j=await r.json().catch(()=>({}));
+  if(r.status===401&&!path.startsWith('/api/login')&&!path.startsWith('/api/setup')){location.reload();throw new Error(j.error||'sesión expirada')}
   if(!r.ok)throw new Error(j.error||r.statusText);
   return j;
 }
+const START=[];
 let PROFILES=[],SET={currency:'$',costColor:0,costMono:0};
 const priced=()=>SET.costColor>0||SET.costMono>0;
 const money=v=>SET.currency+' '+(v||0).toLocaleString('es',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -368,7 +389,7 @@ document.addEventListener('submit',async e=>{
 });
 $('#cmonth').onchange=()=>loadCosts().catch(e=>toast(e.message));
 async function refresh(){await loadSettings();await loadPrinters();await loadSummary();await loadStats().catch(()=>{});await loadCosts().catch(()=>{});await loadAlerts().catch(()=>{});await loadJobs().catch(()=>{})}
-loadNotify().catch(()=>{});
+START.push(()=>loadNotify().catch(()=>{}));
 document.addEventListener('click',async e=>{
   const poll=e.target.dataset.poll,del=e.target.dataset.del;
   try{
@@ -409,7 +430,7 @@ document.addEventListener('click',async e=>{
   const b=d.snmp?{name:d.name||d.host,mode:'snmp',host:d.host,community:$('#dcomm').value.trim()||'public',profile:d.profile||'auto'}:{name:d.name||d.host,mode:'manual'};
   try{await api('/api/printers',{method:'POST',body:b});toast('Impresora agregada');await refresh();pollDisc()}catch(err){toast(err.message)}
 });
-api('/api/discover').then(st=>{if(st.state!=='idle'){renderDevs(st);if(st.state==='running'){$('#dscan').disabled=true;pollDisc()}}}).catch(()=>{});
+START.push(()=>api('/api/discover').then(st=>{if(st.state!=='idle'){renderDevs(st);if(st.state==='running'){$('#dscan').disabled=true;pollDisc()}}}).catch(()=>{}));
 const af=$('#addform');
 function syncForm(){
   const snmp=af.mode.value==='snmp';
@@ -417,11 +438,11 @@ function syncForm(){
   af.querySelectorAll('.custom').forEach(x=>x.classList.toggle('hide',!(snmp&&af.profile.value==='custom')));
 }
 af.mode.onchange=af.profile.onchange=syncForm;syncForm();
-api('/api/profiles').then(ps=>{PROFILES=ps;
+START.push(()=>api('/api/profiles').then(ps=>{PROFILES=ps;
   const sel=af.profile;
   for(const p of ps.filter(x=>x.id!=='generic')){const o=document.createElement('option');o.value=p.id;o.textContent=p.name+(p.verified?' (verificado)':' (no verificado)');sel.insertBefore(o,sel.querySelector('[value=custom]'))}
   const g=document.createElement('option');g.value='generic';g.textContent='Solo total (estándar)';sel.insertBefore(g,sel.querySelector('[value=custom]'));
-  refresh()}).catch(()=>{});
+  refresh()}).catch(()=>{}));
 af.onsubmit=async e=>{
   e.preventDefault();
   const b=Object.fromEntries(new FormData(af));
@@ -435,7 +456,67 @@ $('#cmonth').value=iso(new Date()).slice(0,7);
 $('#day').onchange=loadSummary;
 $('#today').onclick=()=>{$('#day').value=iso(new Date());loadSummary()};
 $('#xlsx').onclick=()=>{location.href=`/api/export.xlsx?from=${$('#xfrom').value}&to=${$('#xto').value}`};
-refresh();setInterval(refresh,60000);
+
+// ---- Acceso: crear administrador, iniciar sesión, usuarios ----
+function authCard(html){
+  let o=$('#auth');if(!o){o=document.createElement('div');o.id='auth';o.style.cssText='position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;z-index:50;padding:16px';document.body.appendChild(o)}
+  o.innerHTML=`<section style="width:100%;max-width:380px;margin:0">${html}</section>`;return o}
+function showAuth(s,mode){
+  mode=mode||(s.setup?'setup':'login');
+  const setup=mode!=='login';
+  const o=authCard(`<h2>${setup?'Crear el administrador':'Iniciar sesión'}</h2>
+    <p class="mut" style="margin-top:0">${setup?'Elige un usuario y una contraseña (mínimo 8 caracteres). Con ellos se entrará al panel.':'Copy Count está protegido con contraseña.'}</p>
+    <form id="authform" style="display:grid;gap:10px">
+      <label>Usuario <input name="username" autocomplete="username" required autofocus></label>
+      <label>Contraseña <input name="password" type="password" autocomplete="${setup?'new-password':'current-password'}" required></label>
+      ${setup?'<label>Repite la contraseña <input name="password2" type="password" autocomplete="new-password" required></label>':'<label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="remember"> Mantener la sesión 30 días</label>'}
+      <div id="autherr" class="err" role="alert"></div>
+      <button>${setup?'Crear administrador':'Entrar'}</button>
+      ${setup&&s.canDisableAuth&&mode==='setup'?'<button type="button" class="sec" id="noauth">Continuar sin contraseña (solo en este equipo)</button>':''}
+      ${mode==='enable'?'<button type="button" class="sec" id="cancelauth">Cancelar</button>':''}
+    </form>`);
+  const f=o.querySelector('#authform'),err=m=>o.querySelector('#autherr').textContent=m;
+  f.onsubmit=async e=>{e.preventDefault();
+    if(setup&&f.password.value!==f.password2.value){err('Las contraseñas no coinciden');return}
+    try{await api(setup?'/api/setup':'/api/login',{method:'POST',body:{username:f.username.value.trim(),password:f.password.value,remember:!!(f.remember&&f.remember.checked)}});location.reload()}catch(x){err(x.message)}};
+  const na=o.querySelector('#noauth');
+  if(na)na.onclick=async()=>{try{await api('/api/setup',{method:'POST',body:{disableAuth:true}});location.reload()}catch(x){err(x.message)}};
+  const ca=o.querySelector('#cancelauth');if(ca)ca.onclick=()=>o.remove();
+}
+function initUser(s){
+  const h=document.querySelector('header');
+  const u=s.user||{},extra=document.createElement('span');extra.style.cssText='margin-left:auto;display:flex;gap:8px;align-items:center';
+  if(s.authDisabled)extra.innerHTML='<span class="mut">Sin contraseña</span><button class="sec" id="enableauth">Activar contraseña</button>';
+  else extra.innerHTML=`<span class="mut">${esc(u.username)}${u.role==='viewer'?' (solo consulta)':''}</span><button class="sec" id="logout">Salir</button>`;
+  h.appendChild(extra);
+  const en=$('#enableauth');if(en)en.onclick=()=>showAuth({canDisableAuth:false},'enable');
+  const lo=$('#logout');if(lo)lo.onclick=async()=>{await api('/api/logout',{method:'POST',body:{}}).catch(()=>{});location.reload()};
+  if(u.role==='viewer')document.body.classList.add('viewer');
+  if(u.role==='admin'&&!s.authDisabled){$('#usersec').classList.remove('hide');START.push(loadUsers)}
+}
+async function loadUsers(){
+  const us=await api('/api/users');
+  $('#userlist').innerHTML='<table><tr><th>Usuario</th><th>Rol</th><th>Nueva contraseña</th><th></th></tr>'+us.map(u=>`<tr><td>${esc(u.username)}</td><td>${u.role==='admin'?'Administrador':'Solo consulta'}</td>
+    <td><form class="row urst" data-id="${u.id}"><input name="p" type="password" autocomplete="new-password" placeholder="mín. 8 caracteres" style="width:150px"><button class="sec">Cambiar</button></form></td>
+    <td><button class="del" data-deluser="${u.id}">Quitar</button></td></tr>`).join('')+'</table>';
+}
+document.addEventListener('submit',async e=>{
+  const f=e.target;
+  try{
+    if(f.id==='userform'){e.preventDefault();await api('/api/users',{method:'POST',body:{username:f.username.value.trim(),password:f.password.value,role:f.role.value}});f.reset();toast('Usuario creado');loadUsers()}
+    else if(f.id==='mypass'){e.preventDefault();await api('/api/me/password',{method:'PUT',body:{current:f.current.value,password:f.password.value}});f.reset();toast('Contraseña cambiada; se cerraron tus otras sesiones')}
+    else if(f.classList.contains('urst')){e.preventDefault();await api(`/api/users/${f.dataset.id}/password`,{method:'PUT',body:{password:f.p.value}});f.reset();toast('Contraseña cambiada')}
+  }catch(err){toast(err.message)}
+});
+document.addEventListener('click',async e=>{const id=e.target.dataset.deluser;if(!id||!confirm('¿Quitar este usuario?'))return;
+  try{await api('/api/users/'+id,{method:'DELETE'});loadUsers()}catch(err){toast(err.message)}});
+async function boot(){
+  let s;
+  try{s=await(await fetch('/api/session')).json()}catch(e){document.body.innerHTML='<p style="padding:20px">No se pudo conectar con Copy Count.</p>';return}
+  if(s.setup||!s.authenticated){showAuth(s);return}
+  initUser(s);START.forEach(f=>f());refresh();setInterval(refresh,60000);
+}
+boot();
 </script>
 </body>
 </html>
