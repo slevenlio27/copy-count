@@ -393,6 +393,22 @@ func (s *Store) SetSettings(in Settings) error {
 	return nil
 }
 
+// Setting lee un ajuste suelto ("" si no existe).
+func (s *Store) Setting(key string) (string, error) {
+	var v string
+	err := s.db.QueryRow(`SELECT value FROM settings WHERE key=?`, key).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return v, err
+}
+
+// SetSetting guarda un ajuste suelto.
+func (s *Store) SetSetting(key, value string) error {
+	_, err := s.db.Exec(`INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, key, value)
+	return err
+}
+
 // SetProfile cambia el perfil de contadores de una impresora.
 func (s *Store) SetProfile(id int64, profile string) error {
 	_, err := s.db.Exec(`UPDATE printers SET profile=? WHERE id=?`, profile, id)

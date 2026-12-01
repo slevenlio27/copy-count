@@ -165,6 +165,23 @@ El bloque **Alertas** permite definir **límites de copias**: elige la impresora
 - Una impresora SNMP que lleva **más de 3 horas** sin poder leerse (o que nunca se pudo leer) genera un aviso rojo de que **no responde**. Los avisos sobre perfiles no cuentan como impresora caída.
 - Quitar una impresora borra también sus límites.
 
+### Correo diario y exportes programados
+
+El bloque **Correo y exportes programados** hace dos cosas a la hora que indiques (por defecto 20:00, hora de tu equipo):
+
+1. **Resumen diario por correo**: marca *Enviar resumen diario por correo* y rellena el servidor SMTP, el puerto, la seguridad, el usuario y la contraseña, el remitente y los destinatarios (varios, separados por coma). El mensaje trae las copias del día por impresora (total, color y B/N), el costo si configuraste precios, y los avisos activos. *Adjuntar Excel del mes* añade el Excel del mes en curso. Pulsa **Enviar resumen ahora** para probar.
+2. **Exporte automático a Excel**: elige cada día, cada semana (el domingo, de lunes a domingo) o cada mes (el último día) y una carpeta. Copy Count guarda ahí un archivo `copy-count_<desde>_<hasta>.xlsx`.
+
+Valores típicos para el SMTP:
+
+| Servicio | Servidor | Puerto | Seguridad |
+|---|---|---|---|
+| Gmail (con contraseña de aplicación) | `smtp.gmail.com` | 587 | STARTTLS |
+| Outlook / Microsoft 365 | `smtp.office365.com` | 587 | STARTTLS |
+| Servidor propio con SSL | el tuyo | 465 | SSL/TLS |
+
+Importante: el programa debe estar abierto. Si estaba cerrado a la hora indicada, la tarea corre al abrirlo ese mismo día (una vez por día). Si un envío falla no se reintenta ese día; el motivo aparece en *Última tarea*. La contraseña SMTP se guarda **sin cifrar** en la base de datos de tu equipo: usa una contraseña de aplicación, no la principal. La contraseña nunca se muestra de nuevo en el panel; dejar el campo vacío la conserva.
+
 ## 7. Exportar a Excel
 
 1. Pulsa **Exportar a Excel** en el panel.
