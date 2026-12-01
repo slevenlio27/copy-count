@@ -191,6 +191,27 @@ En cada impresora SNMP, la lista **Impresoras** muestra una barra por consumible
 - *No informa el nivel por SNMP*: muchas impresoras de tanque de tinta no miden la cantidad. Por ejemplo, el volcado SNMP de una **Epson L3250** muestra las cuatro botellas (Black, Cyan, Magenta, Yellow) con nivel y capacidad «desconocido» (-2), tanto en el estándar como en la MIB propia de Epson; en ese caso Copy Count no puede mostrar porcentajes ni avisar.
 - Con la impresora simulada (`copy-count mock`) ves ejemplos de todos los casos.
 
+### Reportes por usuario y departamento
+
+Los contadores SNMP no dicen **quién** imprimió. Para eso Copy Count importa el registro de impresión del sistema y agrupa las páginas por usuario, por departamento o por impresora. En el bloque **Reportes por usuario y departamento** elige el rango de fechas, la agrupación y, si quieres, **Exportar a Excel**.
+
+Limitaciones importantes: estos registros **no indican si la página fue a color**, así que el reporte da páginas y trabajos, y el costo mostrado es una **estimación al precio de blanco y negro**. Solo cuentan lo impreso a través del servidor de impresión donde se generó el registro.
+
+**Importar un registro** (desplegable *Importar registro de impresión*): elige el formato y el archivo. Reimportar el mismo archivo no duplica trabajos, así que puedes importar el registro completo cada vez.
+
+- **Linux / macOS (CUPS)**: el archivo es `/var/log/cups/page_log` (puede requerir permisos de lectura o copiarlo). Formato *CUPS*. Si CUPS escribe una línea «total» por trabajo se usa esa; si no, se suman las páginas × copias.
+- **Windows**: el registro de eventos *Microsoft-Windows-PrintService/Operational* (evento 307) debe estar habilitado (Visor de eventos → Aplicaciones y servicios → Microsoft → Windows → PrintService → Operativo → Habilitar registro). Después, en PowerShell, exporta un CSV:
+
+  ```
+  Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-PrintService/Operational';Id=307} | ForEach-Object { $d=([xml]$_.ToXml()).Event.UserData.DocPrinted; [pscustomobject]@{Time=$_.TimeCreated.ToString('s');User=$d.Param3;Printer=$d.Param5;Pages=$d.Param8;Document=$d.Param2} } | Export-Csv -NoTypeInformation -Encoding UTF8 trabajos.csv
+  ```
+
+  e impórtalo con el formato *CSV*. (Esta exportación no se probó en un Windows real; si los nombres de los parámetros del evento cambian en tu versión, ajusta `Param3`, `Param5`, `Param8` o arma el CSV por otro medio.)
+- **CSV genérico**: cualquier CSV con columnas `Time`/`Fecha`, `User`/`Usuario`, `Printer`/`Impresora`, `Pages`/`Páginas` y, opcionalmente, `Document` y `JobId`. Acepta coma o punto y coma.
+- **Desde la terminal** (útil para automatizar con `cron`): `copy-count import -format cups -file /var/log/cups/page_log`.
+
+**Departamentos**: en el desplegable *Departamentos de los usuarios* escribe el departamento de cada usuario (se guarda al salir del campo). Los usuarios sin departamento se agrupan como «(sin departamento)».
+
 ## 7. Exportar a Excel
 
 1. Pulsa **Exportar a Excel** en el panel.

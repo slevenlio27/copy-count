@@ -79,6 +79,29 @@ button.del{background:transparent;color:var(--err);border-color:var(--line)}
 </section>
 
 <section>
+  <h2>Reportes por usuario y departamento</h2>
+  <div class="row">
+    <label>Desde <input type="date" id="jfrom"></label>
+    <label>Hasta <input type="date" id="jto"></label>
+    <label>Agrupar por
+      <select id="jby"><option value="user">Usuario</option><option value="department">Departamento</option><option value="printer">Impresora</option></select></label>
+    <button class="sec" id="jxlsx">Exportar a Excel</button>
+  </div>
+  <div id="jtable" style="margin-top:8px"></div>
+  <details style="margin-top:12px"><summary>Importar registro de impresión</summary>
+    <div class="row" style="margin-top:8px">
+      <label>Formato <select id="jfmt"><option value="cups">CUPS (page_log)</option><option value="csv">CSV (p. ej. Windows)</option></select></label>
+      <label>Archivo <input type="file" id="jfile"></label>
+      <button id="jimport">Importar</button>
+    </div>
+    <p class="mut">El registro dice quién imprimió y cuántas páginas, pero no si fueron a color. El costo es una estimación al precio de B/N. Reimportar el mismo archivo no duplica trabajos.</p>
+  </details>
+  <details style="margin-top:8px"><summary>Departamentos de los usuarios</summary>
+    <div id="jusers" style="margin-top:8px"></div>
+  </details>
+</section>
+
+<section>
   <h2>Alertas</h2>
   <p class="mut" style="margin-top:0">Avisa cuando una impresora llega al 80 % de un límite de copias, lo supera, o deja de responder por SNMP más de 3 horas.</p>
   <form id="ruleform" class="row">
@@ -289,6 +312,21 @@ $('#ruleform').onsubmit=async e=>{e.preventDefault();const f=e.target;
   try{await api('/api/alert-rules',{method:'POST',body:{printerId:+f.printerId.value,metric:f.metric.value,period:f.period.value,limit:+f.limit.value}});f.limit.value='';toast('Límite agregado');refresh()}catch(err){toast(err.message)}};
 document.addEventListener('click',async e=>{const id=e.target.dataset.delrule;if(!id)return;
   try{await api('/api/alert-rules/'+id,{method:'DELETE'});refresh()}catch(err){toast(err.message)}});
+async function loadJobs(){
+  const q=`from=${$('#jfrom').value}&to=${$('#jto').value}&by=${$('#jby').value}`;
+  const rows=await api('/api/jobs/report?'+q),max=Math.max(1,...rows.map(r=>r.pages));
+  const T={user:'Usuario',department:'Departamento',printer:'Impresora'}[$('#jby').value];
+  $('#jtable').innerHTML=rows.length?`<table><tr><th>${T}</th><th class="n">Trabajos</th><th class="n">Páginas</th><th></th>${priced()?'<th class="n">Costo estimado</th>':''}</tr>`+rows.map(r=>`<tr><td>${esc(r.key)}</td><td class="n">${fmt(r.jobs)}</td><td class="n">${fmt(r.pages)}</td><td style="width:30%"><div style="height:8px;border-radius:4px;background:var(--acc);width:${Math.round(100*r.pages/max)}%"></div></td>${priced()?`<td class="n">${money(r.cost)}</td>`:''}</tr>`).join('')+'</table>':'<div class="empty">Sin trabajos en este periodo. Importa un registro de impresión.</div>';
+  const us=await api('/api/jobs/users');
+  $('#jusers').innerHTML=us.length?'<table><tr><th>Usuario</th><th>Departamento</th></tr>'+us.map(u=>`<tr><td>${esc(u.user)}</td><td><input data-ju="${esc(u.user)}" value="${esc(u.dept)}" maxlength="60" placeholder="(sin departamento)" aria-label="Departamento de ${esc(u.user)}"></td></tr>`).join('')+'</table>':'<div class="empty">Aún no hay usuarios importados.</div>';
+}
+document.addEventListener('change',async e=>{const u=e.target.dataset.ju;if(u===undefined)return;
+  try{await api('/api/jobs/users',{method:'PUT',body:{user:u,dept:e.target.value}});toast('Departamento guardado');loadJobs()}catch(err){toast(err.message)}});
+$('#jby').onchange=$('#jfrom').onchange=$('#jto').onchange=()=>loadJobs().catch(e=>toast(e.message));
+$('#jxlsx').onclick=()=>{location.href=`/api/jobs/report.xlsx?from=${$('#jfrom').value}&to=${$('#jto').value}&by=${$('#jby').value}`};
+$('#jimport').onclick=async()=>{const f=$('#jfile').files[0];if(!f){toast('Elige un archivo');return}
+  try{const r=await api('/api/jobs/import',{method:'POST',body:{format:$('#jfmt').value,data:await f.text()}});
+    toast(`Leídos ${r.read}: ${r.imported} nuevos, ${r.duplicates} repetidos, ${r.skipped} líneas ignoradas`);loadJobs()}catch(err){toast(err.message)}};
 const nf=$('#notform');
 async function loadNotify(){
   const c=await api('/api/notifications');
@@ -329,7 +367,7 @@ document.addEventListener('submit',async e=>{
   try{await api(`/api/printers/${f.dataset.id}/costs`,{method:'PUT',body:{costColor:val('c'),costMono:val('m')}});toast('Precio guardado');refresh()}catch(err){toast(err.message)}
 });
 $('#cmonth').onchange=()=>loadCosts().catch(e=>toast(e.message));
-async function refresh(){await loadSettings();await loadPrinters();await loadSummary();await loadStats().catch(()=>{});await loadCosts().catch(()=>{});await loadAlerts().catch(()=>{})}
+async function refresh(){await loadSettings();await loadPrinters();await loadSummary();await loadStats().catch(()=>{});await loadCosts().catch(()=>{});await loadAlerts().catch(()=>{});await loadJobs().catch(()=>{})}
 loadNotify().catch(()=>{});
 document.addEventListener('click',async e=>{
   const poll=e.target.dataset.poll,del=e.target.dataset.del;
@@ -393,6 +431,7 @@ af.onsubmit=async e=>{
 };
 $('#day').value=$('#xfrom').value=$('#xto').value=iso(new Date());
 $('#cmonth').value=iso(new Date()).slice(0,7);
+{const d=new Date();$('#jto').value=iso(d);d.setDate(d.getDate()-29);$('#jfrom').value=iso(d)}
 $('#day').onchange=loadSummary;
 $('#today').onclick=()=>{$('#day').value=iso(new Date());loadSummary()};
 $('#xlsx').onclick=()=>{location.href=`/api/export.xlsx?from=${$('#xfrom').value}&to=${$('#xto').value}`};
