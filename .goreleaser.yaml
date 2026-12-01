@@ -49,6 +49,7 @@ builds:
 
 archives:
   - id: default
+    ids: [copy-count, copy-count-windows]
     formats: [tar.gz]
     format_overrides:
       - { goos: windows, formats: [zip] }
@@ -60,6 +61,16 @@ archives:
         dst: extras/systemd/copy-count.service
       - src: packaging/macos/com.copycount.plist
         dst: extras/launchd/com.copycount.plist
+  # La variante con icono de bandeja va en su propio archivo (Linux y Windows).
+  - id: tray
+    ids: [copy-count-tray, copy-count-tray-windows]
+    formats: [tar.gz]
+    format_overrides:
+      - { goos: windows, formats: [zip] }
+    name_template: "copy-count-tray_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
 
 nfpms:
   - id: linux-packages
