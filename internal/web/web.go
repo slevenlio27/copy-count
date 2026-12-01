@@ -1,0 +1,239 @@
+// Package web sirve el panel en el navegador y su API JSON.
+package web
+
+import (
+	"embed"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/slevenlio27/copy-count/internal/export"
+	"github.com/slevenlio27/copy-count/internal/poller"
+	"github.com/slevenlio27/copy-count/internal/store"
+	"github.com/slevenlio27/copy-count/internal/summary"
+)
+
+//go:embed static
+var staticFS embed.FS
+
+type Server struct {
+	St  *store.Store
+	Now func() time.Time
+}
+
+func (s *Server) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
+}
+
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	sub, _ := fs.Sub(staticFS, "static")
+	mux.Handle("GET /", http.FileServer(http.FS(sub)))
+	mux.HandleFunc("GET /api/printers", s.listPrinters)
+	mux.HandleFunc("POST /api/printers", s.addPrinter)
+	mux.HandleFunc("DELETE /api/printers/{id}", s.deletePrinter)
+	mux.HandleFunc("POST /api/printers/{id}/poll", s.pollPrinter)
+	mux.HandleFunc("POST /api/printers/{id}/readings", s.manualReading)
+	mux.HandleFunc("GET /api/summary", s.summary)
+	mux.HandleFunc("GET /api/export.xlsx", s.exportXLSX)
+	return jsonOnly(mux)
+}
+
+// jsonOnly rechaza escrituras que no sean JSON: evita que otra página web
+// abierta en el navegador envíe formularios a este servidor local.
+func jsonOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost || r.Method == http.MethodDelete {
+			if r.Header.Get("Content-Type") != "application/json" && r.Header.Get("X-Requested-With") != "copy-count" {
+				fail(w, 415, "se esperaba application/json")
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func fail(w http.ResponseWriter, code int, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(map[string]string{"error": msg})
+}
+
+func ok(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(v)
+}
+
+func (s *Server) listPrinters(w http.ResponseWriter, r *http.Request) {
+	ps, err := s.St.Printers()
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	ok(w, ps)
+}
+
+func (s *Server) addPrinter(w http.ResponseWriter, r *http.Request) {
+	var p store.Printer
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&p); err != nil {
+		fail(w, 400, "JSON inválido")
+		return
+	}
+	id, err := s.St.AddPrinter(p)
+	if err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	p, _ = s.St.Printer(id)
+	// En modo SNMP intenta una primera lectura para validar la configuración.
+	if p.Mode == "snmp" {
+		if err := poller.PollOne(s.St, p); err != nil {
+			p, _ = s.St.Printer(id)
+		}
+		p, _ = s.St.Printer(id)
+	}
+	ok(w, p)
+}
+
+func pathID(r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	return id, err == nil && id > 0
+}
+
+func (s *Server) deletePrinter(w http.ResponseWriter, r *http.Request) {
+	id, good := pathID(r)
+	if !good {
+		fail(w, 400, "id inválido")
+		return
+	}
+	if err := s.St.DeletePrinter(id); err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	ok(w, map[string]bool{"ok": true})
+}
+
+func (s *Server) pollPrinter(w http.ResponseWriter, r *http.Request) {
+	id, good := pathID(r)
+	if !good {
+		fail(w, 400, "id inválido")
+		return
+	}
+	p, err := s.St.Printer(id)
+	if err != nil {
+		fail(w, 404, "impresora no encontrada")
+		return
+	}
+	if p.Mode != "snmp" {
+		fail(w, 400, "esta impresora es de captura manual")
+		return
+	}
+	if err := poller.PollOne(s.St, p); err != nil {
+		fail(w, 502, err.Error())
+		return
+	}
+	p, _ = s.St.Printer(id)
+	ok(w, p)
+}
+
+func (s *Server) manualReading(w http.ResponseWriter, r *http.Request) {
+	id, good := pathID(r)
+	if !good {
+		fail(w, 400, "id inválido")
+		return
+	}
+	if _, err := s.St.Printer(id); err != nil {
+		fail(w, 404, "impresora no encontrada")
+		return
+	}
+	var in struct {
+		Total, Color, Mono *int64
+		TS                 int64 // opcional, unix segundos
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil {
+		fail(w, 400, "JSON inválido")
+		return
+	}
+	for _, v := range []*int64{in.Total, in.Color, in.Mono} {
+		if v != nil && *v < 0 {
+			fail(w, 400, "los contadores no pueden ser negativos")
+			return
+		}
+	}
+	rd := store.Reading{PrinterID: id, TS: in.TS, Total: in.Total, Color: in.Color, Mono: in.Mono, Source: "manual"}
+	if err := s.St.AddReading(rd); err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	p, _ := s.St.Printer(id)
+	ok(w, p)
+}
+
+func (s *Server) parseRange(r *http.Request) (from, to time.Time, err error) {
+	loc := s.now().Location()
+	today := s.now()
+	parse := func(k string, def time.Time) (time.Time, error) {
+		v := r.URL.Query().Get(k)
+		if v == "" {
+			return def, nil
+		}
+		return time.ParseInLocation("2006-01-02", v, loc)
+	}
+	if from, err = parse("from", today); err != nil {
+		return
+	}
+	if to, err = parse("to", from); err != nil {
+		return
+	}
+	if to.Before(from) {
+		err = fmt.Errorf("la fecha final es anterior a la inicial")
+	} else if to.Sub(from) > 366*24*time.Hour {
+		err = fmt.Errorf("el rango máximo es de un año")
+	}
+	return
+}
+
+func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
+	from, to, err := s.parseRange(r)
+	if err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	rows, err := summary.Range(s.St, from, to)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	if rows == nil {
+		rows = []summary.Row{}
+	}
+	ok(w, rows)
+}
+
+func (s *Server) exportXLSX(w http.ResponseWriter, r *http.Request) {
+	from, to, err := s.parseRange(r)
+	if err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	rows, err := summary.Range(s.St, from, to)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	data, err := export.Excel(rows)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	name := fmt.Sprintf("copy-count_%s_%s.xlsx", from.Format("2006-01-02"), to.Format("2006-01-02"))
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	w.Write(data)
+}

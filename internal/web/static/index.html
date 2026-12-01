@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copy Count</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1c2330;--mut:#6b7686;--line:#e2e6ec;--acc:#2455d6;--col:#d6402b;--bn:#3b4658;--err:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b2029;--fg:#e8ecf2;--mut:#94a0b2;--line:#2b3340;--acc:#6b93ff;--col:#ff7a64;--bn:#b7c1d1;--err:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:16px 20px;border-bottom:1px solid var(--line);background:var(--card);display:flex;gap:12px;align-items:baseline}
+header h1{font-size:18px;margin:0}header span{color:var(--mut)}
+main{max-width:980px;margin:0 auto;padding:16px 20px 40px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:16px}
+h2{font-size:16px;margin:0 0 12px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:600;font-size:13px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.col{color:var(--col)}.bn{color:var(--bn)}.mut{color:var(--mut)}.err{color:var(--err)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:2px}
+input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--fg)}
+button{cursor:pointer;background:var(--acc);color:#fff;border-color:transparent}
+button.sec{background:transparent;color:var(--fg);border-color:var(--line)}
+button.del{background:transparent;color:var(--err);border-color:var(--line)}
+.empty{color:var(--mut);padding:12px 0}
+#msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px;display:none}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header><h1>Copy Count</h1><span>Contador de copias por impresora</span></header>
+<main>
+<section>
+  <h2>Resumen del día</h2>
+  <div class="row">
+    <label>Fecha <input type="date" id="day"></label>
+    <button class="sec" id="today">Hoy</button>
+    <span style="flex:1"></span>
+    <label>Exportar desde <input type="date" id="xfrom"></label>
+    <label>hasta <input type="date" id="xto"></label>
+    <button id="xlsx">Exportar a Excel</button>
+  </div>
+  <table id="sumtable" style="margin-top:12px"></table>
+</section>
+
+<section>
+  <h2>Impresoras</h2>
+  <div id="printers"></div>
+</section>
+
+<section>
+  <h2>Agregar impresora</h2>
+  <form id="addform" class="row">
+    <label>Nombre <input name="name" required placeholder="Recepción"></label>
+    <label>Modo
+      <select name="mode"><option value="snmp">Automático (SNMP)</option><option value="manual">Captura manual</option></select>
+    </label>
+    <label class="snmp">Dirección IP <input name="host" placeholder="192.168.1.50"></label>
+    <label class="snmp">Comunidad <input name="community" value="public"></label>
+    <label class="snmp">Contadores
+      <select name="profile"><option value="generic">Solo total (estándar)</option><option value="custom">Personalizado (color y B/N)</option></select>
+    </label>
+    <label class="custom hide">OID total <input name="oidTotal" placeholder="1.3.6.1.2.1.43.10.2.1.4.1.1"></label>
+    <label class="custom hide">OID color <input name="oidColor"></label>
+    <label class="custom hide">OID B/N <input name="oidMono"></label>
+    <button>Agregar</button>
+  </form>
+  <p class="mut">Lectura automática cada 60 minutos. Si tu impresora no responde por SNMP, usa captura manual: anota los contadores del menú de la impresora.</p>
+</section>
+</main>
+<div id="msg"></div>
+<script>
+const $=s=>document.querySelector(s);
+const fmt=v=>v==null?'—':v.toLocaleString('es');
+const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*60000);return z.toISOString().slice(0,10)};
+function toast(t){const m=$('#msg');m.textContent=t;m.style.display='block';setTimeout(()=>m.style.display='none',3500)}
+async function api(path,opt={}){
+  const r=await fetch(path,{...opt,headers:{'Content-Type':'application/json'},body:opt.body&&JSON.stringify(opt.body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||r.statusText);
+  return j;
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function loadSummary(){
+  const rows=await api('/api/summary?from='+$('#day').value);
+  let t='<tr><th>Impresora</th><th class="n">Total</th><th class="n">Color</th><th class="n">Blanco y negro</th><th class="n">Lecturas</th></tr>';
+  let a=0,b=0,c=0;
+  for(const r of rows){a+=r.total||0;b+=r.color||0;c+=r.mono||0;
+    t+=`<tr><td>${esc(r.printer)}</td><td class="n">${fmt(r.total)}</td><td class="n col">${fmt(r.color)}</td><td class="n bn">${fmt(r.mono)}</td><td class="n mut">${r.readings}</td></tr>`}
+  if(!rows.length)t+='<tr><td colspan="5" class="empty">Aún no hay impresoras.</td></tr>';
+  else t+=`<tr><th>Total</th><th class="n">${fmt(a)}</th><th class="n col">${fmt(b)}</th><th class="n bn">${fmt(c)}</th><th></th></tr>`;
+  $('#sumtable').innerHTML=t;
+}
+async function loadPrinters(){
+  const ps=await api('/api/printers');
+  if(!ps.length){$('#printers').innerHTML='<div class="empty">Agrega tu primera impresora abajo.</div>';return}
+  $('#printers').innerHTML=ps.map(p=>`
+   <div style="padding:10px 0;border-bottom:1px solid var(--line)">
+    <div class="row"><strong>${esc(p.name)}</strong>
+      <span class="mut">${p.mode==='snmp'?'SNMP '+esc(p.host):'Manual'}</span>
+      <span style="flex:1"></span>
+      <span>Acumulado: ${fmt(p.lastTotal)} <span class="col">(color ${fmt(p.lastColor)})</span> <span class="bn">(B/N ${fmt(p.lastMono)})</span></span>
+      ${p.mode==='snmp'?`<button class="sec" data-poll="${p.id}">Leer ahora</button>`:''}
+      <button class="del" data-del="${p.id}">Quitar</button></div>
+    ${p.lastError?`<div class="err">Último error: ${esc(p.lastError)}</div>`:''}
+    ${p.lastReadAt?`<div class="mut">Última lectura: ${new Date(p.lastReadAt*1000).toLocaleString('es')}</div>`:''}
+    ${p.mode==='manual'?`<form class="row manual" data-id="${p.id}" style="margin-top:6px">
+      <label>Total <input name="total" type="number" min="0"></label>
+      <label>Color <input name="color" type="number" min="0"></label>
+      <label>B/N <input name="mono" type="number" min="0"></label>
+      <button>Guardar lectura</button></form>`:''}
+   </div>`).join('');
+}
+async function refresh(){await loadPrinters();await loadSummary()}
+document.addEventListener('click',async e=>{
+  const poll=e.target.dataset.poll,del=e.target.dataset.del;
+  try{
+    if(poll){await api(`/api/printers/${poll}/poll`,{method:'POST',body:{}});toast('Lectura guardada');refresh()}
+    if(del&&confirm('¿Quitar la impresora y todo su historial?')){await api('/api/printers/'+del,{method:'DELETE'});refresh()}
+  }catch(err){toast(err.message);refresh()}
+});
+document.addEventListener('submit',async e=>{
+  if(!e.target.classList.contains('manual'))return;
+  e.preventDefault();
+  const f=new FormData(e.target),b={};
+  for(const k of['total','color','mono'])if(f.get(k)!=='')b[k]=+f.get(k);
+  try{await api(`/api/printers/${e.target.dataset.id}/readings`,{method:'POST',body:b});toast('Lectura guardada');refresh()}catch(err){toast(err.message)}
+});
+const af=$('#addform');
+function syncForm(){
+  const snmp=af.mode.value==='snmp';
+  af.querySelectorAll('.snmp').forEach(x=>x.classList.toggle('hide',!snmp));
+  af.querySelectorAll('.custom').forEach(x=>x.classList.toggle('hide',!(snmp&&af.profile.value==='custom')));
+}
+af.mode.onchange=af.profile.onchange=syncForm;syncForm();
+af.onsubmit=async e=>{
+  e.preventDefault();
+  const b=Object.fromEntries(new FormData(af));
+  try{const p=await api('/api/printers',{method:'POST',body:b});
+    toast(p.lastError?'Agregada, pero la primera lectura falló: '+p.lastError:'Impresora agregada');af.reset();syncForm();refresh()}
+  catch(err){toast(err.message)}
+};
+$('#day').value=$('#xfrom').value=$('#xto').value=iso(new Date());
+$('#day').onchange=loadSummary;
+$('#today').onclick=()=>{$('#day').value=iso(new Date());loadSummary()};
+$('#xlsx').onclick=()=>{location.href=`/api/export.xlsx?from=${$('#xfrom').value}&to=${$('#xto').value}`};
+refresh();setInterval(refresh,60000);
+</script>
+</body>
+</html>
