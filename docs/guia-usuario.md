@@ -156,6 +156,15 @@ En el bloque **Costos** escribe la moneda y el precio de una copia a color y de 
 - Las páginas «sin desglose» (impresoras que solo informan el total) se cobran al precio de blanco y negro.
 - El precio se aplica al historial completo con el valor vigente: si lo cambias, se recalculan también los meses anteriores.
 
+### Alertas
+
+El bloque **Alertas** permite definir **límites de copias**: elige la impresora (o *Cada impresora*), la medida (total o solo color), el periodo (por día o por mes) y el límite.
+
+- Al llegar al **80 %** del límite aparece un aviso naranja; al alcanzarlo o superarlo, uno rojo.
+- Los avisos activos se muestran arriba del panel y se recalculan cada vez que se actualiza.
+- Una impresora SNMP que lleva **más de 3 horas** sin poder leerse (o que nunca se pudo leer) genera un aviso rojo de que **no responde**. Los avisos sobre perfiles no cuentan como impresora caída.
+- Quitar una impresora borra también sus límites.
+
 ## 7. Exportar a Excel
 
 1. Pulsa **Exportar a Excel** en el panel.
