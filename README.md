@@ -9,7 +9,15 @@ Cuenta cuántas copias imprimen tus impresoras, a color y en blanco y negro. Pen
 - Un solo ejecutable para Windows, macOS y Linux; datos en un archivo SQLite local
 - Código abierto, licencia MIT
 
-> Estado: versión 0.1 en desarrollo. Aún no hay instaladores.
+> Estado: versión 0.1. Consulta la [guía de usuario](docs/guia-usuario.md) para instalar y empezar.
+
+## Instalación
+
+1. Descarga el ejecutable para tu sistema desde la página de [Releases](https://github.com/slevenlio27/copy-count/releases).
+2. Ejecútalo desde una terminal (en Windows, abre PowerShell o el símbolo del sistema en la carpeta del archivo).
+3. Abre `http://127.0.0.1:8080` en tu navegador.
+
+Si prefieres compilarlo tú mismo, consulta [Compilar](#compilar).
 
 ## Uso
 
@@ -18,19 +26,20 @@ copy-count                       # panel en http://127.0.0.1:8080
 copy-count -addr 0.0.0.0:8080    # accesible desde otros equipos de la red
 copy-count -interval 30m         # lectura cada 30 minutos
 copy-count -db /ruta/datos.db    # otra ubicación de la base de datos
+copy-count -version              # muestra la versión
 ```
 
-Abre `http://127.0.0.1:8080`, agrega tus impresoras y listo. Para conectarlas, mira [docs/impresoras.md](docs/impresoras.md).
+Abre el panel, agrega tus impresoras y listo. Para conectarlas por SNMP o para captura manual, mira [docs/impresoras.md](docs/impresoras.md). Si tu modelo ya está probado, revisa [la lista de compatibilidad](docs/compatibilidad.md).
 
-Por defecto el panel solo escucha en tu propio equipo y no tiene contraseña: no lo expongas a Internet.
+Por defecto el panel solo escucha en tu propio equipo y **no tiene contraseña**: no lo expongas a Internet.
 
 ## Cómo se cuentan las copias
 
-Las impresoras guardan un contador acumulado. Copy Count lo lee periódicamente y el resumen de un día es la suma de los aumentos entre lecturas (si el contador baja, por reinicio o cambio de placa, se toma como nuevo punto de partida). Por eso las copias solo se cuentan desde la primera lectura.
+Las impresoras guardan un contador acumulado. Copy Count lo lee periódicamente y el resumen de un día es la suma de los aumentos entre lecturas. Si el contador baja (por reinicio o cambio de placa), esa lectura se toma como nuevo punto de partida. Por eso las copias solo se cuentan desde la primera lectura, que siempre marca 0.
 
 ## Compilar
 
-Requiere Go 1.24+.
+Requiere Go 1.24 o superior.
 
 ```
 make test     # pruebas (incluyen una impresora SNMP simulada)
@@ -38,6 +47,35 @@ make build    # bin/copy-count
 make cross    # Windows, macOS y Linux (amd64/arm64) en bin/
 ```
 
+## Contribuir
+
+Agradecemos ayuda con código, documentación y, sobre todo, con la **compatibilidad de impresoras**: si verificas los OID de color o blanco y negro de tu modelo, abre un issue con la plantilla correspondiente. Lee [CONTRIBUTING.md](CONTRIBUTING.md) y el [código de conducta](CODE_OF_CONDUCT.md).
+
+## Documentación
+
+- [Guía de usuario](docs/guia-usuario.md)
+- [Cómo conectar tu impresora](docs/impresoras.md)
+- [Compatibilidad de impresoras](docs/compatibilidad.md)
+- [Contribuir](CONTRIBUTING.md)
+
 ## English
 
-Copy Count is a small open source tool that tracks how many pages your printers have printed (color vs. black & white), for several printers at once. It polls printers over SNMP v2c (Printer-MIB `prtMarkerLifeCount` for totals; custom OIDs for color/mono) every 60 minutes, or lets you enter counters manually. It shows a daily summary in a local web dashboard (Spanish UI) and exports to Excel. Single static Go binary, SQLite storage, MIT license. Build with `make build`; run `copy-count` and open http://127.0.0.1:8080.
+Copy Count is a small open source tool that tracks how many pages your printers have printed (color vs. black and white), for several printers at once.
+
+- It polls printers over SNMP v2c every 60 minutes (Printer-MIB `prtMarkerLifeCount` for the total; custom OIDs for color and black and white), or lets you enter the counters manually.
+- It shows a daily summary in a local web dashboard (the UI is in Spanish for now) and exports to Excel.
+- It is a single Go binary with SQLite storage, licensed under MIT.
+
+**Install:** download the binary for your system from [Releases](https://github.com/slevenlio27/copy-count/releases) and run `copy-count`, then open http://127.0.0.1:8080. To build from source, install Go 1.24+ and run `make build`.
+
+**Try it without a printer:** run `copy-count mock` in one terminal and follow the steps in [docs/impresoras.md](docs/impresoras.md#probar-sin-impresora).
+
+**Security:** the dashboard has no password and listens only on `127.0.0.1` by default. Do not expose it to the Internet.
+
+**Contributing:** see [CONTRIBUTING.md](CONTRIBUTING.md). Verified OIDs for printer models are especially welcome; see [docs/compatibilidad.md](docs/compatibilidad.md).
+
+Full documentation is in Spanish. Translations are welcome.
+
+## Licencia
+
+[MIT](LICENSE)

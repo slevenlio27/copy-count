@@ -1,0 +1,200 @@
+# Guía de usuario
+
+Esta guía explica cómo instalar Copy Count, agregar tus impresoras, leer sus contadores y sacar el resumen y el Excel.
+
+## Índice
+
+1. [Instalación](#1-instalación)
+2. [Primer arranque](#2-primer-arranque)
+3. [Agregar una impresora](#3-agregar-una-impresora)
+4. [Perfiles SNMP y OID personalizados](#4-perfiles-snmp-y-oid-personalizados)
+5. [Captura manual](#5-captura-manual)
+6. [Resumen diario](#6-resumen-diario)
+7. [Exportar a Excel](#7-exportar-a-excel)
+8. [Modo de prueba (sin impresora)](#8-modo-de-prueba-sin-impresora)
+9. [Opciones de la línea de comandos](#9-opciones-de-la-línea-de-comandos)
+10. [Dónde están mis datos](#10-dónde-están-mis-datos)
+11. [Problemas frecuentes](#11-problemas-frecuentes)
+
+## 1. Instalación
+
+Copy Count es un solo archivo ejecutable. No necesitas instalar base de datos ni servidor.
+
+1. Ve a la página de [Releases](https://github.com/slevenlio27/copy-count/releases) del proyecto.
+2. Descarga el archivo de tu sistema operativo (Windows, macOS o Linux, según tu equipo).
+3. Guárdalo en una carpeta que recuerdes, por ejemplo `Documentos\copy-count`.
+
+Si no encuentras un instalador para tu sistema, puedes compilar el programa desde el código fuente: ver [Compilar](../README.md#compilar).
+
+## 2. Primer arranque
+
+Abre una terminal en la carpeta del programa y ejecuta:
+
+```
+copy-count
+```
+
+Verás un mensaje parecido a este:
+
+```
+Copy Count … — panel en http://127.0.0.1:8080  (base de datos: …)
+```
+
+Abre `http://127.0.0.1:8080` en tu navegador. Esa es la pantalla principal (el panel). Mientras la terminal esté abierta, el programa sigue funcionando. Para detenerlo, presiona `Ctrl+C`.
+
+> El panel solo se ve desde tu propio equipo y no tiene contraseña. Si quieres verlo desde otro equipo de tu red, consulta la [opción `-addr`](#9-opciones-de-la-línea-de-comandos), pero hazlo solo en redes de confianza.
+
+## 3. Agregar una impresora
+
+En el bloque **Agregar impresora** del panel:
+
+| Campo | Qué poner |
+|---|---|
+| Nombre | Un nombre para reconocerla, por ejemplo "Recepción color". |
+| Modo | **Automático (SNMP)** si la impresora está en la red y responde a SNMP. **Captura manual** si no puedes o no quieres usar SNMP. |
+| Dirección | Solo en modo SNMP. La IP de la impresora, por ejemplo `192.168.1.50`. Si usa otro puerto, escríbelo así: `192.168.1.50:161`. |
+| Comunidad | Solo en modo SNMP. Normalmente `public`. Debe coincidir con la configurada en la impresora. |
+| Perfil | Ver [perfiles SNMP](#4-perfiles-snmp-y-oid-personalizados). |
+
+Pulsa **Agregar**. La impresora aparece en la lista **Impresoras**.
+
+Para una impresora en modo SNMP, pulsa **Leer ahora** para tomar una lectura en ese momento. Si la lectura falla, la lista muestra el motivo.
+
+Para quitar una impresora, pulsa **Quitar**. Se borra también su historial.
+
+## 4. Perfiles SNMP y OID personalizados
+
+Un **OID** es la dirección de un contador dentro de la impresora. Copy Count necesita saber qué OID leer.
+
+### Perfil estándar ("generic")
+
+Lee el total de páginas de por vida (`prtMarkerLifeCount`, Printer-MIB). Casi todas las impresoras de red lo soportan. Da el **total** de copias, sin separar color y blanco y negro.
+
+Úsalo si solo te interesa el total o si todavía no sabes los OID de color de tu modelo.
+
+### Perfil personalizado ("custom")
+
+Indicas tú los OID:
+
+- **OID total**: contador de páginas totales.
+- **OID color**: contador de páginas a color.
+- **OID B/N**: contador de páginas en blanco y negro.
+
+Cada campo es opcional. Si indicas OID total, ese valor se usa para el total. Si no indicas OID total pero sí color y B/N, el total del resumen es la suma de los dos.
+
+### Cómo encontrar los OID de tu impresora
+
+1. Busca en la documentación o en la página web de la impresora (sección de contadores o SNMP) los OID de color y blanco y negro.
+2. Si no aparecen, puedes recorrer el árbol SNMP de la impresora con `snmpwalk`, desde un equipo con esa herramienta instalada:
+
+   ```
+   snmpwalk -v2c -c public 192.168.1.50 1.3.6.1.4.1
+   ```
+
+   Busca valores que cambien al imprimir: son los contadores.
+3. Confirma el resultado imprimiendo una página de cada tipo y leyendo de nuevo. El contador debe subir en la misma cantidad de hojas.
+
+Si lo lograste con tu modelo, agrégalo a la [lista de compatibilidad](compatibilidad.md). Así ayudas a otros usuarios.
+
+## 5. Captura manual
+
+Úsala si la impresora no tiene SNMP o si no está en la red.
+
+1. Crea la impresora con **Modo: Captura manual**.
+2. Lee los contadores en el menú de la impresora (Total, Color y B/N).
+3. En la tarjeta de la impresora, escribe los valores y pulsa **Guardar lectura**. La fecha y hora se registran al guardar.
+
+Hazlo con la frecuencia que necesites, por ejemplo una vez al día al cerrar.
+
+La primera lectura de una impresora marca el punto de partida (cuenta 0). Las copias se cuentan a partir de la segunda lectura.
+
+## 6. Resumen diario
+
+La sección **Resumen del día** muestra, para cada impresora:
+
+- Total de copias del día
+- Copias a color
+- Copias en blanco y negro
+
+Cambia la fecha con el selector **Fecha** o pulsa **Hoy** para volver al día actual. Un día cuenta las copias que aumentaron entre la última lectura del día anterior y la última lectura de ese día.
+
+Ejemplo: si a las 8:00 el contador marcaba 1.000 y a las 18:00 marca 1.050, el día tiene 50 copias.
+
+Si la impresora se reinicia o cambian su placa de control y el contador baja, Copy Count toma la nueva lectura como punto de partida y no resta nada.
+
+## 7. Exportar a Excel
+
+1. Pulsa **Exportar a Excel** en el panel.
+2. Elige el rango de fechas.
+3. Se descarga un archivo `.xlsx`.
+
+El archivo tiene una hoja llamada **Resumen diario** con las columnas: Fecha, Impresora, Total, Color y Blanco y negro. Al final aparece la fila de totales.
+
+## 8. Modo de prueba (sin impresora)
+
+Si quieres probar el programa antes de conectar una impresora real, Copy Count incluye una impresora simulada:
+
+1. En una terminal, ejecuta:
+
+   ```
+   copy-count mock
+   ```
+
+   Déjala abierta. Simula una impresora en `127.0.0.1:1161` cuyos contadores suben con el tiempo.
+2. En otra terminal, ejecuta `copy-count` y abre el panel.
+3. Agrega una impresora con estos datos:
+   - Modo: **Automático (SNMP)**
+   - Dirección: `127.0.0.1:1161`
+   - Comunidad: `public`
+   - Perfil: **personalizado**
+   - OID total: `1.3.6.1.2.1.43.10.2.1.4.1.1`
+   - OID color: `1.3.6.1.4.1.99999.1.1`
+   - OID B/N: `1.3.6.1.4.1.99999.1.2`
+4. Pulsa **Leer ahora** varias veces, o espera a que pase una lectura automática.
+
+## 9. Opciones de la línea de comandos
+
+```
+copy-count [opciones]
+```
+
+| Opción | Por defecto | Descripción |
+|---|---|---|
+| `-addr` | `127.0.0.1:8080` | Dirección donde se sirve el panel. Usa `0.0.0.0:8080` para permitir acceso desde la red. |
+| `-db` | Carpeta de datos del usuario | Ruta del archivo de base de datos SQLite. |
+| `-interval` | `60m` | Cada cuánto se leen las impresoras SNMP, por ejemplo `30m`. |
+| `-version` | | Muestra la versión y termina. |
+
+Comandos:
+
+| Comando | Descripción |
+|---|---|
+| `copy-count mock` | Impresora SNMP simulada para pruebas (ver [modo de prueba](#8-modo-de-prueba-sin-impresora)). Acepta `-addr`, por defecto `127.0.0.1:1161`. |
+
+## 10. Dónde están mis datos
+
+Todos los datos (impresoras, lecturas y resúmenes) están en un único archivo SQLite:
+
+- Windows: `%APPDATA%\copy-count\copy-count.db`
+- macOS: `~/Library/Application Support/copy-count/copy-count.db`
+- Linux: `~/.config/copy-count/copy-count.db`
+
+Para hacer una copia de seguridad, cierra el programa y copia ese archivo. Para usar otra ubicación, usa la opción `-db`.
+
+## 11. Problemas frecuentes
+
+**No se abre el panel en el navegador.** Revisa que la terminal siga abierta con el programa en ejecución y que la dirección sea `http://127.0.0.1:8080`. Si el puerto está ocupado, usa `-addr 127.0.0.1:8081`.
+
+**"sin respuesta" al leer una impresora SNMP.**
+- Comprueba que la IP sea correcta y que el equipo esté encendido en la misma red.
+- Activa SNMP v1/v2c en la impresora (sección Red o SNMP de su panel web).
+- Revisa que la comunidad coincida. La más común es `public`.
+- Prueba la lectura con `snmpwalk` desde otro equipo para descartar un firewall.
+
+**"la impresora no devolvió ningún contador".** El OID no existe en esa impresora o no es compatible. Prueba el perfil estándar o revisa los OID en la documentación del modelo.
+
+**El resumen muestra 0 copias en un día.** Un día necesita al menos dos lecturas para contar copias: una al final del día anterior (o al inicio) y otra al final del día. Si la impresora está en modo SNMP, revisa que las lecturas automáticas estén funcionando (la tarjeta de la impresora muestra "Último error"). Si es captura manual, registra una lectura al final del día.
+
+**El total no coincide con color más B/N.** Si indicaste OID total, el resumen usa ese valor aunque color y B/N den otra suma. Esto es normal si la impresora cuenta de forma distinta. Si no indicaste OID total, el total es la suma de color y B/N.
+
+Si tu problema no está aquí, abre un [issue](https://github.com/slevenlio27/copy-count/issues/new/choose).

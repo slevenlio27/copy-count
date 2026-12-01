@@ -1,0 +1,86 @@
+# Contribuir a Copy Count
+
+¡Gracias por tu interés! Copy Count es un proyecto pequeño. Cualquier ayuda cuenta: reportar errores, probar tu impresora, mejorar la documentación o escribir código.
+
+> Copy Count is a small open source project. Bug reports, printer tests, documentation and code are all welcome. Issues and pull requests can be written in Spanish or English.
+
+## Formas de ayudar
+
+- **Probar tu impresora** y añadir sus OID a la [lista de compatibilidad](docs/compatibilidad.md). Es la contribución más útil ahora mismo.
+- **Reportar un error** con la plantilla de [issue](https://github.com/slevenlio27/copy-count/issues/new/choose).
+- **Proponer una mejora** con la plantilla de funcionalidad.
+- **Mejorar la documentación**: corregir textos, aclarar pasos o traducir.
+- **Escribir código**: revisa los issues etiquetados como `good first issue` (si existen) o pregunta antes de empezar algo grande.
+
+## Antes de empezar
+
+- Para cambios grandes, abre un issue primero para hablar del enfoque.
+- Mantén el alcance pequeño: un pull request, un tema.
+- Respeta el estilo del código que ya existe.
+
+## Preparar el entorno
+
+Requiere Go 1.24 o superior.
+
+```
+git clone https://github.com/slevenlio27/copy-count.git
+cd copy-count
+make test     # ejecuta las pruebas
+make build    # compila bin/copy-count
+```
+
+Las pruebas incluyen una impresora SNMP simulada, así que no necesitas hardware para contribuir al código.
+
+Antes de enviar un cambio, ejecuta:
+
+```
+go vet ./...
+make test
+```
+
+El CI de GitHub ejecuta `go vet`, las pruebas y la compilación para Windows, macOS y Linux. Tu cambio debe pasar esas comprobaciones.
+
+## Estructura del proyecto
+
+| Carpeta | Contenido |
+|---|---|
+| `cmd/copy-count` | Punto de entrada y opciones de la línea de comandos. |
+| `internal/store` | Base de datos SQLite (impresoras y lecturas). |
+| `internal/snmpclient` | Lectura de contadores por SNMP v2c y perfiles. |
+| `internal/snmpmock` | Impresora SNMP simulada para pruebas y el comando `mock`. |
+| `internal/poller` | Lecturas periódicas. |
+| `internal/summary` | Cálculo de copias por día. |
+| `internal/export` | Exportación a Excel. |
+| `internal/web` | Servidor HTTP y panel (`static/index.html`). |
+| `docs` | Documentación para usuarios. |
+
+## Pull requests
+
+1. Crea una rama desde `main` con un nombre descriptivo, por ejemplo `docs/guia-impresoras`.
+2. Haz commits pequeños y con mensajes claros, en el idioma que prefieras. Explica el *porqué* en el cuerpo si no es evidente.
+3. Añade o actualiza pruebas cuando cambies el comportamiento.
+4. Actualiza la documentación afectada (README, guía de usuario o compatibilidad).
+5. Abre el pull request, completa la plantilla y describe cómo lo probaste.
+
+Si cambias los OID o perfiles de una impresora real, incluye la prueba que hiciste (ver [cómo verificar una impresora](docs/compatibilidad.md#cómo-verificar-una-impresora)).
+
+## Estilo
+
+- Código Go formateado con `gofmt`.
+- Nombres y comentarios claros. Los comentarios de paquete y de API pueden estar en español o en inglés; sé consistente dentro del archivo.
+- Evita dependencias nuevas salvo que sean necesarias. El binario debe seguir siendo único y sin instalación.
+
+## Qué no hacemos por ahora
+
+- Instaladores nativos o icono en la bandeja del sistema.
+- Autenticación o acceso remoto seguro al panel.
+
+Si quieres trabajar en algo de esta lista, abre un issue para coordinarlo.
+
+## Código de conducta
+
+Participar en el proyecto implica aceptar el [código de conducta](CODE_OF_CONDUCT.md).
+
+## Licencia
+
+Al contribuir, aceptas que tu aporte se publique bajo la [licencia MIT](LICENSE) del proyecto.
