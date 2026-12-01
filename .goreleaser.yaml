@@ -28,6 +28,25 @@ builds:
     flags: [-trimpath]
     ldflags: ["-s -w -H=windowsgui -X main.version={{.Version}}"]
 
+  # Variante con icono en la bandeja del sistema (solo Linux y Windows: en macOS
+  # el icono exige CGO y no se puede compilar de forma cruzada).
+  - id: copy-count-tray
+    main: ./cmd/copy-count-tray
+    binary: copy-count-tray
+    env: [CGO_ENABLED=0]
+    goos: [linux]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: ["-s -w -X main.version={{.Version}}"]
+  - id: copy-count-tray-windows
+    main: ./cmd/copy-count-tray
+    binary: copy-count-tray
+    env: [CGO_ENABLED=0]
+    goos: [windows]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: ["-s -w -H=windowsgui -X main.version={{.Version}}"]
+
 archives:
   - id: default
     formats: [tar.gz]

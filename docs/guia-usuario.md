@@ -261,6 +261,15 @@ Comandos:
 |---|---|
 | `copy-count mock` | Impresora SNMP simulada para pruebas (ver [modo de prueba](#8-modo-de-prueba-sin-impresora)). Acepta `-addr`, por defecto `127.0.0.1:1161`. |
 
+### Icono en la bandeja del sistema
+
+Además de `copy-count`, los paquetes de **Windows y Linux** incluyen `copy-count-tray`: es el mismo programa (mismas opciones `-addr`, `-db` e `-interval`) con un icono junto al reloj. El menú del icono tiene **Abrir panel** (abre el navegador en la dirección del panel) y **Salir** (cierra Copy Count). Con `-open` abre el panel al arrancar. Úsalo en lugar de `copy-count`, no a la vez.
+
+- En **Windows** funciona sin ventana de consola; puedes ponerlo en la carpeta Inicio para que arranque con la sesión.
+- En **Linux** el icono necesita un entorno de escritorio con bandeja (StatusNotifier/AppIndicator; en GNOME hay que instalar la extensión *AppIndicator*). Si no hay bandeja, el programa sigue funcionando y el panel se abre a mano en el navegador.
+- En **macOS** no hay versión con icono (exigiría compilar con CGO); usa `copy-count` y abre el panel en el navegador.
+- Compilar desde el código: `make tray`.
+
 ## 10. Dónde están mis datos
 
 Todos los datos (impresoras, lecturas y resúmenes) están en un único archivo SQLite:

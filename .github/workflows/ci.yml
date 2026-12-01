@@ -10,6 +10,7 @@ jobs:
       - run: go vet ./...
       - run: make test
       - run: make cross
+      - run: make tray
 
   goreleaser-check:
     runs-on: ubuntu-latest

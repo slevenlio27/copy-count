@@ -12,6 +12,7 @@ Cuenta cuántas copias imprimen tus impresoras, a color y en blanco y negro. Pen
 - Resumen diario por correo (SMTP configurable) y exportes programados a Excel en una carpeta
 - Nivel de tinta/tóner por SNMP (Printer-MIB) con aviso de nivel bajo y de caja de residuos casi llena
 - Reportes por usuario, departamento e impresora a partir del registro de impresión (CUPS page_log o CSV de Windows)
+- Variante con icono en la bandeja del sistema (`copy-count-tray`, Windows y Linux) con acceso directo al panel
 - Exportación a Excel (.xlsx) por rango de fechas
 - Un solo ejecutable para Windows, macOS y Linux; datos en un archivo SQLite local
 - Código abierto, licencia MIT
@@ -77,6 +78,7 @@ Copy Count is a small open source tool that tracks how many pages your printers 
 - It can email a daily summary (configurable SMTP, optional Excel attachment) and save scheduled Excel exports to a folder.
 - It reads ink/toner levels over SNMP (Printer-MIB `prtMarkerSupplies`) and warns when they are low or a waste container is nearly full.
 - It reports pages printed per user, department and printer by importing print logs (CUPS `page_log`, or a CSV such as a Windows event-log export; `copy-count import` for cron).
+- It ships an optional `copy-count-tray` binary (Windows and Linux; macOS would need CGO) with a system tray icon that opens the dashboard.
 - It shows a daily summary in a local web dashboard (the UI is in Spanish for now) and exports to Excel.
 - It is a single Go binary with SQLite storage, licensed under MIT.
 
