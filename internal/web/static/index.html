@@ -61,7 +61,7 @@ button.del{background:transparent;color:var(--err);border-color:var(--line)}
     <label class="snmp">Dirección IP <input name="host" placeholder="192.168.1.50"></label>
     <label class="snmp">Comunidad <input name="community" value="public"></label>
     <label class="snmp">Contadores
-      <select name="profile"><option value="generic">Solo total (estándar)</option><option value="epson">Epson L-series / EcoTank (color y B/N)</option><option value="custom">Personalizado (color y B/N)</option></select>
+      <select name="profile"><option value="auto">Automático (detectar marca)</option><option value="custom">Personalizado (color y B/N)</option></select>
     </label>
     <label class="custom hide">OID total <input name="oidTotal" placeholder="1.3.6.1.2.1.43.10.2.1.4.1.1"></label>
     <label class="custom hide">OID color <input name="oidColor"></label>
@@ -83,6 +83,8 @@ async function api(path,opt={}){
   if(!r.ok)throw new Error(j.error||r.statusText);
   return j;
 }
+let PROFILES=[];
+const pname=id=>{const p=PROFILES.find(x=>x.id===id);return p?p.name+(p.verified?'':' (no verificado)'):id==='auto'?'detectando…':id==='custom'?'Personalizado':id};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 async function loadSummary(){
@@ -106,7 +108,8 @@ async function loadPrinters(){
       <span>Acumulado: ${fmt(p.lastTotal)} <span class="col">(color ${fmt(p.lastColor)})</span> <span class="bn">(B/N ${fmt(p.lastMono)})</span></span>
       ${p.mode==='snmp'?`<button class="sec" data-poll="${p.id}">Leer ahora</button>`:''}
       <button class="del" data-del="${p.id}">Quitar</button></div>
-    ${p.lastError?`<div class="err">Último error: ${esc(p.lastError)}</div>`:''}
+    ${p.mode==='snmp'?`<div class="mut">Perfil: ${esc(pname(p.profile))}</div>`:''}
+    ${p.lastError?(p.lastError.startsWith('Aviso:')?`<div class="mut" style="color:#b45309">${esc(p.lastError)}</div>`:`<div class="err">Último error: ${esc(p.lastError)}</div>`):''}
     ${p.lastReadAt?`<div class="mut">Última lectura: ${new Date(p.lastReadAt*1000).toLocaleString('es')}</div>`:''}
     ${p.mode==='manual'?`<form class="row manual" data-id="${p.id}" style="margin-top:6px">
       <label>Total <input name="total" type="number" min="0"></label>
@@ -137,11 +140,16 @@ function syncForm(){
   af.querySelectorAll('.custom').forEach(x=>x.classList.toggle('hide',!(snmp&&af.profile.value==='custom')));
 }
 af.mode.onchange=af.profile.onchange=syncForm;syncForm();
+api('/api/profiles').then(ps=>{PROFILES=ps;
+  const sel=af.profile;
+  for(const p of ps.filter(x=>x.id!=='generic')){const o=document.createElement('option');o.value=p.id;o.textContent=p.name+(p.verified?' (verificado)':' (no verificado)');sel.insertBefore(o,sel.querySelector('[value=custom]'))}
+  const g=document.createElement('option');g.value='generic';g.textContent='Solo total (estándar)';sel.insertBefore(g,sel.querySelector('[value=custom]'));
+  refresh()}).catch(()=>{});
 af.onsubmit=async e=>{
   e.preventDefault();
   const b=Object.fromEntries(new FormData(af));
   try{const p=await api('/api/printers',{method:'POST',body:b});
-    toast(p.lastError?'Agregada, pero la primera lectura falló: '+p.lastError:'Impresora agregada');af.reset();syncForm();refresh()}
+    toast(p.lastError?(p.lastError.startsWith('Aviso:')?'Agregada. '+p.lastError:'Agregada, pero la primera lectura falló: '+p.lastError):'Impresora agregada');af.reset();syncForm();refresh()}
   catch(err){toast(err.message)}
 };
 $('#day').value=$('#xfrom').value=$('#xto').value=iso(new Date());

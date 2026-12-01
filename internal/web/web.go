@@ -12,6 +12,8 @@ import (
 
 	"github.com/slevenlio27/copy-count/internal/export"
 	"github.com/slevenlio27/copy-count/internal/poller"
+	"github.com/slevenlio27/copy-count/internal/profiles"
+	"github.com/slevenlio27/copy-count/internal/snmpclient"
 	"github.com/slevenlio27/copy-count/internal/store"
 	"github.com/slevenlio27/copy-count/internal/summary"
 )
@@ -40,6 +42,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/printers/{id}", s.deletePrinter)
 	mux.HandleFunc("POST /api/printers/{id}/poll", s.pollPrinter)
 	mux.HandleFunc("POST /api/printers/{id}/readings", s.manualReading)
+	mux.HandleFunc("GET /api/profiles", s.listProfiles)
+	mux.HandleFunc("POST /api/detect", s.detect)
 	mux.HandleFunc("GET /api/summary", s.summary)
 	mux.HandleFunc("GET /api/export.xlsx", s.exportXLSX)
 	return jsonOnly(mux)
@@ -85,6 +89,9 @@ func (s *Server) addPrinter(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "JSON inválido")
 		return
 	}
+	if p.Profile == "" {
+		p.Profile = "auto" // detectar la marca al leer por primera vez
+	}
 	id, err := s.St.AddPrinter(p)
 	if err != nil {
 		fail(w, 400, err.Error())
@@ -99,6 +106,28 @@ func (s *Server) addPrinter(w http.ResponseWriter, r *http.Request) {
 		p, _ = s.St.Printer(id)
 	}
 	ok(w, p)
+}
+
+func (s *Server) listProfiles(w http.ResponseWriter, r *http.Request) {
+	ok(w, profiles.All())
+}
+
+// detect identifica marca y modelo de una impresora por IP sin guardarla.
+func (s *Server) detect(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Host, Community string }
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil || in.Host == "" {
+		fail(w, 400, "indica la dirección de la impresora")
+		return
+	}
+	if in.Community == "" {
+		in.Community = "public"
+	}
+	d, err := snmpclient.Detect(in.Host, in.Community, 0)
+	if err != nil {
+		fail(w, 502, err.Error())
+		return
+	}
+	ok(w, map[string]any{"profile": d.Profile, "recognized": d.Recognized, "sysObjectId": d.SysObjectID, "descr": d.Descr, "model": d.Model})
 }
 
 func pathID(r *http.Request) (int64, bool) {

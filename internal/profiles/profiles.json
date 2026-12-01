@@ -1,0 +1,90 @@
+[
+  {
+    "id": "generic",
+    "name": "Solo total (estándar)",
+    "vendor": "",
+    "verified": true,
+    "notes": "Printer-MIB prtMarkerLifeCount. Funciona en casi todas las impresoras; no separa color y B/N."
+  },
+  {
+    "id": "epson",
+    "name": "Epson L-series / EcoTank",
+    "vendor": "Epson",
+    "enterprise": 1248,
+    "match": ["(?i)\\bL\\d{3,4}\\b", "(?i)ecotank"],
+    "oidColor": "1.3.6.1.4.1.1248.1.2.2.27.1.1.3.1.1",
+    "oidMono": "1.3.6.1.4.1.1248.1.2.2.27.1.1.4.1.1",
+    "verified": true,
+    "notes": "Verificado en una Epson L3250 (total 907 = 370 color + 537 B/N)."
+  },
+  {
+    "id": "epson-other",
+    "name": "Epson (otros modelos)",
+    "vendor": "Epson",
+    "enterprise": 1248,
+    "oidColor": "1.3.6.1.4.1.1248.1.2.2.27.1.1.3.1.1",
+    "oidMono": "1.3.6.1.4.1.1248.1.2.2.27.1.1.4.1.1",
+    "verified": false,
+    "notes": "Mismos OID que la L-series; sin verificar en otros modelos."
+  },
+  {
+    "id": "hp",
+    "name": "HP",
+    "vendor": "HP",
+    "enterprise": 11,
+    "oidColor": "1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.7",
+    "oidMono": "1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.6",
+    "verified": false,
+    "notes": "OID citados en un hilo de LibreNMS (2017); no verificados en modelos actuales."
+  },
+  {
+    "id": "kyocera",
+    "name": "Kyocera",
+    "vendor": "Kyocera",
+    "enterprise": 1347,
+    "oidColor": "1.3.6.1.4.1.1347.42.2.1.1.1.7.1.1",
+    "oidMono": "1.3.6.1.4.1.1347.42.2.1.1.1.6.1.1",
+    "verified": false,
+    "notes": "OID candidatos (contadores de impresión); sin verificar. En multifuncionales no incluyen copias y la validación caerá al total."
+  },
+  {
+    "id": "canon",
+    "name": "Canon",
+    "vendor": "Canon",
+    "enterprise": 1602,
+    "verified": false,
+    "notes": "Solo total por ahora: faltan OID de color y B/N verificados."
+  },
+  {
+    "id": "xerox",
+    "name": "Xerox",
+    "vendor": "Xerox",
+    "enterprise": 253,
+    "verified": false,
+    "notes": "Solo total por ahora: faltan OID de color y B/N verificados."
+  },
+  {
+    "id": "lexmark",
+    "name": "Lexmark",
+    "vendor": "Lexmark",
+    "enterprise": 641,
+    "verified": false,
+    "notes": "Solo total por ahora: faltan OID de color y B/N verificados."
+  },
+  {
+    "id": "ricoh",
+    "name": "Ricoh",
+    "vendor": "Ricoh",
+    "enterprise": 367,
+    "verified": false,
+    "notes": "Solo total por ahora: faltan OID de color y B/N verificados."
+  },
+  {
+    "id": "brother",
+    "name": "Brother",
+    "vendor": "Brother",
+    "enterprise": 2435,
+    "verified": false,
+    "notes": "Solo total: los contadores de color de Brother no están documentados de forma fiable."
+  }
+]

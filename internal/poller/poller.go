@@ -12,6 +12,18 @@ import (
 
 // PollOne lee una impresora SNMP, guarda la lectura y registra el resultado.
 func PollOne(st *store.Store, p store.Printer) error {
+	// Perfil "auto": identifica la marca y guarda el perfil elegido.
+	if p.Profile == "auto" {
+		d, err := snmpclient.Detect(p.Host, p.Community, 0)
+		if err != nil {
+			st.SetPollResult(p.ID, err.Error())
+			return err
+		}
+		if err := st.SetProfile(p.ID, d.Profile.ID); err != nil {
+			return err
+		}
+		p.Profile = d.Profile.ID
+	}
 	c, err := snmpclient.Poll(p, 0)
 	if err != nil {
 		st.SetPollResult(p.ID, err.Error())
@@ -21,7 +33,7 @@ func PollOne(st *store.Store, p store.Printer) error {
 		st.SetPollResult(p.ID, err.Error())
 		return err
 	}
-	return st.SetPollResult(p.ID, "")
+	return st.SetPollResult(p.ID, c.Warning) // vacío, o un aviso (no es un fallo de lectura)
 }
 
 // PollAll lee todas las impresoras en modo SNMP.
