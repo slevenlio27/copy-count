@@ -14,7 +14,7 @@ Perfiles integrados (datos en `internal/profiles/profiles.json`):
 | Epson (otros modelos) | no verificado | total, color, B/N (mismos OID) |
 | HP | no verificado | total, color, B/N (OID de un foro) |
 | Kyocera | no verificado | total, color, B/N (candidatos) |
-| Canon, Xerox, Lexmark, Ricoh, Brother | no verificado | solo total |
+| Canon, Xerox, Lexmark, Ricoh, Brother, Samsung, Sharp, Konica Minolta / Develop, OKI, Toshiba TEC, Dell, Fujifilm / Fuji Xerox, Pantum | no verificado | solo total |
 | Solo total (estándar) | estándar | `prtMarkerLifeCount` (`1.3.6.1.2.1.43.10.2.1.4.1.1`) |
 | Personalizado | tú | los OID que indiques |
 

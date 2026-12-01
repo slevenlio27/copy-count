@@ -5,10 +5,10 @@ import "testing"
 func ip(n int64) *int64 { return &n }
 
 func TestEmbeddedProfilesValid(t *testing.T) {
-	if len(All()) < 9 {
+	if len(All()) < 17 {
 		t.Fatalf("faltan perfiles: %d", len(All()))
 	}
-	for _, v := range []string{"epson", "hp", "canon", "xerox", "lexmark", "ricoh", "kyocera", "brother", "generic"} {
+	for _, v := range []string{"samsung", "sharp", "konica-minolta", "oki", "toshiba", "dell", "fujifilm", "pantum", "epson", "hp", "canon", "xerox", "lexmark", "ricoh", "kyocera", "brother", "generic"} {
 		if _, ok := ByID(v); !ok {
 			t.Errorf("falta el perfil %s", v)
 		}
@@ -33,6 +33,18 @@ func TestDetect(t *testing.T) {
 		{".1.3.6.1.4.1.1347.41", "KYOCERA ECOSYS", "kyocera"},
 		{".1.3.6.1.4.1.2435.2.3.9.1", "Brother HL-L2350DW", "brother"},
 		{"", "Kyocera ECOSYS M2540", "kyocera"}, // sin sysObjectID: por texto
+		{".1.3.6.1.4.1.236.11.5.1", "Samsung M2020 Series", "samsung"},
+		{".1.3.6.1.4.1.2385.3.1.1", "SHARP MX-3070N", "sharp"},
+		{".1.3.6.1.4.1.18334.1.1.1", "KONICA MINOLTA bizhub C250i", "konica-minolta"},
+		{".1.3.6.1.4.1.2001.1.1", "OKI C332", "oki"},
+		{".1.3.6.1.4.1.1129.2.3", "TOSHIBA e-STUDIO 2829A", "toshiba"},
+		{".1.3.6.1.4.1.674.10898.1", "Dell Color Laser 3760", "dell"},
+		{".1.3.6.1.4.1.297.1.1", "FUJIFILM Apeos C3070", "fujifilm"},
+		{"", "Pantum M6500W Series", "pantum"},
+		{"", "Develop ineo+ 258", "konica-minolta"},
+		{"", "Savin MP C3003", "ricoh"},
+		{"", "EPSON XP-2100 Series", "epson-other"},
+		{"", "EPSON L3250 Series", "epson"},
 	}
 	for _, c := range cases {
 		p, ok := Detect(c.oid, c.text)

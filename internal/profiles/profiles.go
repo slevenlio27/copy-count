@@ -18,6 +18,7 @@ type Profile struct {
 	Name       string   `json:"name"`
 	Vendor     string   `json:"vendor"`
 	Enterprise int      `json:"enterprise,omitempty"` // número de empresa en sysObjectID (1.3.6.1.4.1.N)
+	Aliases    []string `json:"aliases,omitempty"`    // expresiones para reconocer la marca por texto si sysObjectID no sirve
 	Match      []string `json:"match,omitempty"`      // expresiones sobre sysDescr/modelo; vacío = todo el fabricante
 	OIDTotal   string   `json:"oidTotal,omitempty"`
 	OIDColor   string   `json:"oidColor,omitempty"`
@@ -25,7 +26,7 @@ type Profile struct {
 	Verified   bool     `json:"verified"`
 	Notes      string   `json:"notes,omitempty"`
 
-	res []*regexp.Regexp
+	res, aliasRes []*regexp.Regexp
 }
 
 // StdTotal es prtMarkerLifeCount (Printer-MIB).
@@ -60,6 +61,13 @@ func Parse(b []byte) ([]Profile, error) {
 			return nil, fmt.Errorf("id repetido %q", p.ID)
 		}
 		seen[p.ID] = true
+		for _, a := range p.Aliases {
+			re, err := regexp.Compile(a)
+			if err != nil {
+				return nil, fmt.Errorf("perfil %s: %w", p.ID, err)
+			}
+			p.aliasRes = append(p.aliasRes, re)
+		}
 		for _, m := range p.Match {
 			re, err := regexp.Compile(m)
 			if err != nil {
@@ -116,20 +124,6 @@ func Enterprise(sysObjectID string) int {
 	return n
 }
 
-var vendorWords = []struct {
-	re *regexp.Regexp
-	id string
-}{
-	{regexp.MustCompile(`(?i)\bepson\b`), "epson-other"},
-	{regexp.MustCompile(`(?i)\b(hp|hewlett)\b`), "hp"},
-	{regexp.MustCompile(`(?i)\bkyocera\b`), "kyocera"},
-	{regexp.MustCompile(`(?i)\bcanon\b`), "canon"},
-	{regexp.MustCompile(`(?i)\bxerox\b`), "xerox"},
-	{regexp.MustCompile(`(?i)\blexmark\b`), "lexmark"},
-	{regexp.MustCompile(`(?i)\bricoh\b`), "ricoh"},
-	{regexp.MustCompile(`(?i)\bbrother\b`), "brother"},
-}
-
 // Detect elige el perfil según sysObjectID y los textos descriptivos (sysDescr,
 // modelo, hrDeviceDescr). Devuelve false si no reconoce la marca.
 func Detect(sysObjectID string, texts ...string) (Profile, bool) {
@@ -141,17 +135,11 @@ func Detect(sysObjectID string, texts ...string) (Profile, bool) {
 			}
 		}
 	}
-	// Sin sysObjectID útil: se intenta por nombre del fabricante.
-	for _, w := range vendorWords {
-		if w.re.MatchString(text) {
-			ent := 0
-			if p, ok := ByID(w.id); ok {
-				ent = p.Enterprise
-			}
-			for _, p := range all {
-				if p.Enterprise == ent && p.matches(text) {
-					return p, true
-				}
+	// Sin sysObjectID útil: se intenta por el nombre del fabricante.
+	for _, p := range all {
+		for _, re := range p.aliasRes {
+			if re.MatchString(text) && p.matches(text) {
+				return p, true
 			}
 		}
 	}

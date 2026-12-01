@@ -84,3 +84,22 @@ func TestDetectNoAnswer(t *testing.T) {
 		t.Fatal("esperaba error")
 	}
 }
+
+func TestDetectAndPollTotalOnlyBrands(t *testing.T) {
+	for _, c := range []struct{ oid, descr, want string }{
+		{"1.3.6.1.4.1.236.11.5.1", "Samsung M2020", "samsung"},
+		{"1.3.6.1.4.1.18334.1.1.1", "KONICA MINOLTA bizhub", "konica-minolta"},
+		{"1.3.6.1.4.1.2001.1.1", "OKI C332", "oki"},
+	} {
+		a, addr := agent(t, c.oid, c.descr)
+		a.SetCounter(OIDMarkerLifeCount, 321)
+		d, err := Detect(addr, "public", 0)
+		if err != nil || d.Profile.ID != c.want {
+			t.Fatalf("%s: %+v %v", c.want, d, err)
+		}
+		r, err := Poll(store.Printer{Host: addr, Community: "public", Profile: d.Profile.ID}, 0)
+		if err != nil || *r.Total != 321 || r.Color != nil || r.Mono != nil {
+			t.Fatalf("%s: %+v %v", c.want, r, err)
+		}
+	}
+}

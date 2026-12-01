@@ -12,7 +12,7 @@ Esta página lista los modelos que alguien ha probado con Copy Count y qué tan 
 | Epson (otros modelos) | no verificado | los mismos | los mismos | Sin probar fuera de la L-series. |
 | HP | no verificado | `1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.7` | `1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.6` | Citados en un hilo de LibreNMS (2017). |
 | Kyocera | no verificado | `1.3.6.1.4.1.1347.42.2.1.1.1.7.1.1` | `1.3.6.1.4.1.1347.42.2.1.1.1.6.1.1` | Candidatos; en multifuncionales no cuentan copias. |
-| Canon, Xerox, Lexmark, Ricoh | no verificado | — | — | Solo total (estándar). |
+| Canon, Xerox, Lexmark, Ricoh (también Savin, Lanier, Gestetner), Samsung, Sharp, Konica Minolta / Develop / Olivetti, OKI, Toshiba TEC, Dell, Fujifilm / Fuji Xerox, Pantum | no verificado | — | — | Solo total (estándar). Pantum se reconoce solo por el texto de sysDescr. |
 | Brother | no verificado | — | — | Solo total: sus contadores de color no están documentados de forma fiable. |
 
 Si una prueba tuya confirma (o corrige) un perfil, edita `internal/profiles/profiles.json` y actualiza esta tabla: ver [CONTRIBUTING](../CONTRIBUTING.md).
