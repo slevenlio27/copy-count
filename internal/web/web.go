@@ -59,6 +59,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/discover", s.startDiscover)
 	mux.HandleFunc("GET /api/discover", s.discoverStatus)
 	mux.HandleFunc("GET /api/summary", s.summary)
+	mux.HandleFunc("GET /api/stats", s.stats)
 	mux.HandleFunc("GET /api/export.xlsx", s.exportXLSX)
 	return jsonOnly(mux)
 }
@@ -296,6 +297,29 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 		rows = []summary.Row{}
 	}
 	ok(w, rows)
+}
+
+// stats agrega el resumen diario por día, semana o mes (group=day|week|month).
+func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
+	from, to, err := s.parseRange(r)
+	if err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	group := r.URL.Query().Get("group")
+	if group == "" {
+		group = "day"
+	}
+	if !summary.ValidGroup(group) {
+		fail(w, 400, "agrupación inválida (day, week o month)")
+		return
+	}
+	rows, err := summary.Range(s.St, from, to)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	ok(w, summary.Aggregate(rows, group))
 }
 
 func (s *Server) exportXLSX(w http.ResponseWriter, r *http.Request) {

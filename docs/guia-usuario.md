@@ -136,6 +136,16 @@ Ejemplo: si a las 8:00 el contador marcaba 1.000 y a las 18:00 marca 1.050, el d
 
 Si la impresora se reinicia o cambian su placa de control y el contador baja, Copy Count toma la nueva lectura como punto de partida y no resta nada.
 
+### Estadísticas y gráficos
+
+El bloque **Estadísticas** muestra, para los últimos 7, 30, 90 días o el último año:
+
+- Tarjetas con el total de copias y el reparto entre color y blanco y negro.
+- Un gráfico de barras con las copias por **día, semana o mes** (elige en *Agrupar por*; las semanas empiezan en lunes).
+- Una comparación entre impresoras.
+
+Pasa el cursor sobre una barra para ver el valor exacto. Si una impresora solo informa el total, esa parte se dibuja en gris como **Sin desglose**. Los gráficos se dibujan dentro del propio programa: funcionan sin internet.
+
 ## 7. Exportar a Excel
 
 1. Pulsa **Exportar a Excel** en el panel.

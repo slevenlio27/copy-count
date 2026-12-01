@@ -6,6 +6,7 @@ Cuenta cuántas copias imprimen tus impresoras, a color y en blanco y negro. Pen
 - Lectura automática por SNMP cada 60 minutos, o captura manual de contadores
 - Búsqueda de impresoras en la red local (botón «Buscar impresoras») y alta con un clic
 - Resumen diario por impresora (total, color, blanco y negro)
+- Estadísticas con gráficos (copias por día, semana o mes; comparación entre impresoras; color vs. blanco y negro), sin conexión a internet
 - Exportación a Excel (.xlsx) por rango de fechas
 - Un solo ejecutable para Windows, macOS y Linux; datos en un archivo SQLite local
 - Código abierto, licencia MIT
@@ -65,6 +66,7 @@ Copy Count is a small open source tool that tracks how many pages your printers 
 
 - It polls printers over SNMP v2c every 60 minutes (Printer-MIB `prtMarkerLifeCount` for the total; custom OIDs for color and black and white), or lets you enter the counters manually.
 - It can scan your local network (private ranges only, SNMP sweep plus mDNS) and add the printers it finds in one click.
+- It draws statistics charts (per day/week/month, per-printer comparison, color vs. B/W) with plain inline SVG, so it works offline.
 - It shows a daily summary in a local web dashboard (the UI is in Spanish for now) and exports to Excel.
 - It is a single Go binary with SQLite storage, licensed under MIT.
 

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Copy Count</title>
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--fg:#1c2330;--mut:#6b7686;--line:#e2e6ec;--acc:#2455d6;--col:#d6402b;--bn:#3b4658;--err:#b3261e}
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1c2330;--mut:#6b7686;--line:#e2e6ec;--acc:#2455d6;--col:#d6402b;--bn:#3b4658;--err:#b3261e;--uns:#9aa4b2}
 @media(prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b2029;--fg:#e8ecf2;--mut:#94a0b2;--line:#2b3340;--acc:#6b93ff;--col:#ff7a64;--bn:#b7c1d1;--err:#ff8a80}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
@@ -28,6 +28,14 @@ button.del{background:transparent;color:var(--err);border-color:var(--line)}
 .empty{color:var(--mut);padding:12px 0}
 #msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px;display:none}
 .hide{display:none}
+.chart{width:100%;height:auto;display:block}
+.chart text{fill:var(--mut);font-size:11px}
+.chart .grid{stroke:var(--line)}
+.chart .ax{stroke:var(--mut)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 12px}
+.tiles{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
+.tile{flex:1;min-width:130px;border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.tile b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -44,6 +52,24 @@ button.del{background:transparent;color:var(--err);border-color:var(--line)}
     <button id="xlsx">Exportar a Excel</button>
   </div>
   <table id="sumtable" style="margin-top:12px"></table>
+</section>
+
+<section>
+  <h2>Estadísticas</h2>
+  <div class="row">
+    <label>Periodo
+      <select id="srange"><option value="7">Últimos 7 días</option><option value="30" selected>Últimos 30 días</option><option value="90">Últimos 90 días</option><option value="365">Último año</option></select>
+    </label>
+    <label>Agrupar por
+      <select id="sgroup"><option value="day">Día</option><option value="week">Semana</option><option value="month">Mes</option></select>
+    </label>
+  </div>
+  <div id="stiles" class="tiles"></div>
+  <h3 style="font-size:14px;margin:8px 0">Copias por <span id="sgl">día</span></h3>
+  <div id="schart"></div>
+  <h3 style="font-size:14px;margin:16px 0 8px">Comparación entre impresoras</h3>
+  <div id="spchart"></div>
+  <p class="mut" style="margin-bottom:0"><span class="sw" style="background:var(--col);margin-left:0"></span>Color<span class="sw" style="background:var(--bn)"></span>Blanco y negro<span class="sw" style="background:var(--uns)"></span>Sin desglose (la impresora solo informa el total)</p>
 </section>
 
 <section>
@@ -130,7 +156,52 @@ async function loadPrinters(){
       <button>Guardar lectura</button></form>`:''}
    </div>`).join('');
 }
-async function refresh(){await loadPrinters();await loadSummary()}
+const COLORS=[['color','var(--col)','Color'],['mono','var(--bn)','Blanco y negro'],['unsplit','var(--uns)','Sin desglose']];
+function niceMax(v){if(v<=0)return 1;const p=Math.pow(10,Math.floor(Math.log10(v))),f=v/p;return(f<=1?1:f<=2?2:f<=5?5:10)*p}
+function periodLabel(k,g){
+  if(g==='month'){const[y,m]=k.split('-');return new Date(+y,m-1,1).toLocaleDateString('es',{month:'short',year:'2-digit'})}
+  const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('es',{day:'numeric',month:'short'})+(g==='week'?' (sem.)':'')}
+// Barras apiladas en SVG: sin librerías ni CDN, funciona sin internet.
+function stackedBars(el,items,label){
+  if(!items.some(i=>i.total>0)){el.innerHTML='<div class="empty">Sin copias en este periodo.</div>';return}
+  const W=720,H=220,L=44,B=28,T=8,R=8,n=items.length,max=niceMax(Math.max(...items.map(i=>i.total)));
+  const bw=(W-L-R)/n,gap=Math.min(6,bw*.2),step=Math.max(1,Math.ceil(n/12));
+  let g='';
+  for(let k=0;k<=4;k++){const v=max*k/4,y=T+(H-T-B)*(1-k/4);g+=`<line class="grid" x1="${L}" x2="${W-R}" y1="${y}" y2="${y}"/><text x="${L-6}" y="${y+4}" text-anchor="end">${fmt(Math.round(v))}</text>`}
+  items.forEach((it,i)=>{
+    let y=H-B;const x=L+i*bw+gap/2,w=Math.max(1,bw-gap);
+    let bars='';
+    for(const[key,col,name]of COLORS){const v=it[key]||0;if(!v)continue;const h=(H-T-B)*v/max;y-=h;bars+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${col}"><title>${esc(it.label)} · ${name}: ${fmt(v)}</title></rect>`}
+    g+=bars;
+    if(i%step===0)g+=`<text x="${x+w/2}" y="${H-B+14}" text-anchor="middle">${esc(it.label)}</text>`;
+  });
+  g+=`<line class="ax" x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}"/>`;
+  el.innerHTML=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${g}</svg>`;
+}
+function hBars(el,items){
+  if(!items.length||!items.some(i=>i.total>0)){el.innerHTML='<div class="empty">Sin copias en este periodo.</div>';return}
+  const W=720,L=150,R=70,rh=30,H=items.length*rh+8,max=Math.max(...items.map(i=>i.total));
+  let g='';
+  items.forEach((it,i)=>{
+    const y=4+i*rh;let x=L;
+    g+=`<text x="${L-8}" y="${y+17}" text-anchor="end">${esc(it.label.length>22?it.label.slice(0,21)+'…':it.label)}</text>`;
+    for(const[key,col,name]of COLORS){const v=it[key]||0;if(!v)continue;const w=(W-L-R)*v/max;g+=`<rect x="${x}" y="${y+3}" width="${w}" height="${rh-8}" fill="${col}"><title>${esc(it.label)} · ${name}: ${fmt(v)}</title></rect>`;x+=w}
+    g+=`<text x="${x+6}" y="${y+17}">${fmt(it.total)}</text>`;
+  });
+  el.innerHTML=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Copias por impresora">${g}</svg>`;
+}
+async function loadStats(){
+  const days=+$('#srange').value,g=$('#sgroup').value,to=new Date(),from=new Date();
+  from.setDate(from.getDate()-days+1);
+  const st=await api(`/api/stats?from=${iso(from)}&to=${iso(to)}&group=${g}`);
+  $('#sgl').textContent={day:'día',week:'semana',month:'mes'}[g];
+  const t=st.totals,pct=v=>t.total?Math.round(100*v/t.total)+' %':'—';
+  $('#stiles').innerHTML=`<div class="tile"><span class="mut">Total</span><b>${fmt(t.total)}</b></div><div class="tile"><span class="mut">Color</span><b class="col">${fmt(t.color)}</b><span class="mut">${pct(t.color)}</span></div><div class="tile"><span class="mut">Blanco y negro</span><b class="bn">${fmt(t.mono)}</b><span class="mut">${pct(t.mono)}</span></div>`+(t.unsplit?`<div class="tile"><span class="mut">Sin desglose</span><b>${fmt(t.unsplit)}</b></div>`:'');
+  stackedBars($('#schart'),st.series.map(p=>({...p,label:periodLabel(p.period,g)})),'Copias por periodo');
+  hBars($('#spchart'),st.byPrinter.map(p=>({...p,label:p.printer})));
+}
+$('#srange').onchange=$('#sgroup').onchange=()=>loadStats().catch(e=>toast(e.message));
+async function refresh(){await loadPrinters();await loadSummary();await loadStats().catch(()=>{})}
 document.addEventListener('click',async e=>{
   const poll=e.target.dataset.poll,del=e.target.dataset.del;
   try{
