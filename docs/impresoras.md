@@ -17,3 +17,8 @@ Anota los contadores del menú de la impresora (Total / Color / B/N) y guárdalo
 copy-count mock            # impresora simulada en 127.0.0.1:1161 (UDP)
 ```
 Agrégala en el panel con dirección `127.0.0.1:1161`, perfil personalizado, OID total `1.3.6.1.2.1.43.10.2.1.4.1.1`, color `1.3.6.1.4.1.99999.1.1`, B/N `1.3.6.1.4.1.99999.1.2`.
+
+## Ver también
+
+- [Compatibilidad de impresoras](compatibilidad.md): modelos probados y cómo verificar OID nuevos.
+- [Guía de usuario](guia-usuario.md): instalación, perfiles, resumen y Excel.
