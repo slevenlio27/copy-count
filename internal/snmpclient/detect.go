@@ -16,12 +16,21 @@ type Detection struct {
 	SysObjectID string
 	Descr       string
 	Model       string
+	// HasPageCount es true si contesta el contador estándar de páginas de
+	// Printer-MIB: distingue una impresora de cualquier otro equipo con SNMP.
+	HasPageCount bool
 }
 
 // Detect identifica marca y modelo (sysObjectID, sysDescr, hrDeviceDescr y el
 // modelo de Epson) y elige el perfil integrado. Si no reconoce la marca devuelve
 // el perfil "generic" (Recognized=false). Error: la impresora no contesta.
 func Detect(host, community string, timeout time.Duration) (*Detection, error) {
+	return DetectRetries(host, community, timeout, DefaultRetries)
+}
+
+// DetectRetries es como Detect pero con un número de reintentos por petición
+// (0 para un barrido rápido de la red).
+func DetectRetries(host, community string, timeout time.Duration, retries int) (*Detection, error) {
 	if timeout == 0 {
 		timeout = DefaultTimeout
 	}
@@ -31,7 +40,7 @@ func Detect(host, community string, timeout time.Duration) (*Detection, error) {
 	}
 	var firstErr error
 	for _, ver := range []gosnmp.SnmpVersion{gosnmp.Version2c, gosnmp.Version1} {
-		d, err := detectVersion(h, port, community, timeout, ver)
+		d, err := detectVersion(h, port, community, timeout, retries, ver)
 		if err == nil {
 			return d, nil
 		}
@@ -45,8 +54,8 @@ func Detect(host, community string, timeout time.Duration) (*Detection, error) {
 	return nil, firstErr
 }
 
-func detectVersion(host string, port uint16, community string, timeout time.Duration, ver gosnmp.SnmpVersion) (*Detection, error) {
-	g := &gosnmp.GoSNMP{Target: host, Port: port, Community: community, Version: ver, Timeout: timeout, Retries: DefaultRetries}
+func detectVersion(host string, port uint16, community string, timeout time.Duration, retries int, ver gosnmp.SnmpVersion) (*Detection, error) {
+	g := &gosnmp.GoSNMP{Target: host, Port: port, Community: community, Version: ver, Timeout: timeout, Retries: retries}
 	if err := g.Connect(); err != nil {
 		return nil, fmt.Errorf("no se pudo conectar: %w", err)
 	}
@@ -80,6 +89,12 @@ func detectVersion(host string, port uint16, community string, timeout time.Dura
 	d.Model, _ = get(OIDEpsonModel)
 	if d.Model == "" {
 		d.Model = hr
+	}
+	if res, err := g.Get([]string{OIDMarkerLifeCount}); err == nil && len(res.Variables) == 1 {
+		switch res.Variables[0].Type {
+		case gosnmp.Counter32, gosnmp.Counter64, gosnmp.Gauge32, gosnmp.Integer, gosnmp.Uinteger32:
+			d.HasPageCount = true
+		}
 	}
 	if p, ok := profiles.Detect(d.SysObjectID, d.Descr, d.Model, hr); ok {
 		d.Profile, d.Recognized = p, true

@@ -3,6 +3,8 @@ package web
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"github.com/slevenlio27/copy-count/internal/discover"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -129,5 +131,43 @@ func TestAutoDetectOnAdd(t *testing.T) {
 	w = do(t, h, "GET", "/api/profiles", nil)
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"id":"hp"`) {
 		t.Fatalf("profiles: %s", w.Body.String())
+	}
+}
+
+type fakeDisc struct {
+	err error
+	st  discover.Status
+}
+
+func (f *fakeDisc) Start(c, cidr string) error { return f.err }
+func (f *fakeDisc) Status() discover.Status    { return f.st }
+
+func TestDiscoverEndpoints(t *testing.T) {
+	st, _ := store.Open(":memory:")
+	defer st.Close()
+	st.AddPrinter(store.Printer{Name: "Ya", Host: "192.168.1.24:161"})
+	fd := &fakeDisc{st: discover.Status{State: "done", Devices: []discover.Device{
+		{Host: "192.168.1.24", Name: "L3250", Profile: "epson", SNMP: true},
+		{Host: "192.168.1.30", Name: "Otra", Profile: "hp", SNMP: true},
+	}}}
+	h := (&Server{St: st, Disc: fd}).Handler()
+
+	w := do(t, h, "POST", "/api/discover", map[string]string{"cidr": "192.168.1.0/24"})
+	if w.Code != 202 {
+		t.Fatalf("inicio: %d %s", w.Code, w.Body)
+	}
+	var got discover.Status
+	json.Unmarshal(w.Body.Bytes(), &got)
+	if len(got.Devices) != 2 || !got.Devices[0].Added || got.Devices[1].Added {
+		t.Fatalf("marca de ya agregada: %+v", got.Devices)
+	}
+	for err, code := range map[error]int{discover.ErrBusy: 409, discover.ErrCooldown: 429, errors.New("rango"): 400} {
+		fd.err = err
+		if w := do(t, h, "POST", "/api/discover", map[string]string{}); w.Code != code {
+			t.Errorf("%v: esperaba %d, fue %d", err, code, w.Code)
+		}
+	}
+	if w := do(t, h, "GET", "/api/discover", nil); w.Code != 200 {
+		t.Fatal(w.Code)
 	}
 }
