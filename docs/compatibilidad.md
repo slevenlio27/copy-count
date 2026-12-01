@@ -2,7 +2,20 @@
 
 Esta página lista los modelos que alguien ha probado con Copy Count y qué tan bien funcionan. Es una lista colaborativa: si tienes una impresora, **tu prueba es valiosa aunque sea solo para el perfil estándar**.
 
-> Copy Count incluye un perfil verificado para Epson L-series/EcoTank (probado en una L3250). Los OID de color y blanco y negro dependen del modelo, así que cada entrada de esta lista debe venir de una prueba real.
+> Copy Count detecta la marca automáticamente y trae perfiles integrados para HP, Canon, Xerox, Lexmark, Ricoh, Kyocera, Brother y Epson. Solo el de **Epson L-series/EcoTank** está verificado (L3250); los demás figuran como **no verificado** hasta que alguien los pruebe con una impresora real. Los OID de color y blanco y negro dependen del modelo, así que cada entrada de la tabla de abajo debe venir de una prueba real.
+
+## Perfiles integrados
+
+| Perfil | Estado | OID color | OID B/N | Notas |
+|---|---|---|---|---|
+| Epson L-series / EcoTank | verificado | `1.3.6.1.4.1.1248.1.2.2.27.1.1.3.1.1` | `1.3.6.1.4.1.1248.1.2.2.27.1.1.4.1.1` | Probado en L3250. |
+| Epson (otros modelos) | no verificado | los mismos | los mismos | Sin probar fuera de la L-series. |
+| HP | no verificado | `1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.7` | `1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.6` | Citados en un hilo de LibreNMS (2017). |
+| Kyocera | no verificado | `1.3.6.1.4.1.1347.42.2.1.1.1.7.1.1` | `1.3.6.1.4.1.1347.42.2.1.1.1.6.1.1` | Candidatos; en multifuncionales no cuentan copias. |
+| Canon, Xerox, Lexmark, Ricoh (también Savin, Lanier, Gestetner), Samsung, Sharp, Konica Minolta / Develop / Olivetti, OKI, Toshiba TEC, Dell, Fujifilm / Fuji Xerox, Pantum | no verificado | — | — | Solo total (estándar). Pantum se reconoce solo por el texto de sysDescr. |
+| Brother | no verificado | — | — | Solo total: sus contadores de color no están documentados de forma fiable. |
+
+Si una prueba tuya confirma (o corrige) un perfil, edita `internal/profiles/profiles.json` y actualiza esta tabla: ver [CONTRIBUTING](../CONTRIBUTING.md).
 
 ## Niveles de verificación
 

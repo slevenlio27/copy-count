@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gosnmp/gosnmp"
+	"github.com/slevenlio27/copy-count/internal/profiles"
 	"github.com/slevenlio27/copy-count/internal/store"
 )
 
@@ -21,27 +22,31 @@ const (
 	// Epson (L-series / EcoTank): verificados en una L3250 (total 907 = 370 color + 537 B/N).
 	OIDEpsonColor = ".1.3.6.1.4.1.1248.1.2.2.27.1.1.3.1.1"
 	OIDEpsonMono  = ".1.3.6.1.4.1.1248.1.2.2.27.1.1.4.1.1"
+
+	OIDSysObjectID  = ".1.3.6.1.2.1.1.2.0"
+	OIDHrDeviceDesc = ".1.3.6.1.2.1.25.3.2.1.3.1"
+	OIDEpsonModel   = ".1.3.6.1.4.1.1248.1.1.3.1.3.8.0"
 )
 
 // Counters son los contadores leídos; nil = la impresora no lo informa.
 type Counters struct {
 	Total, Color, Mono *int64
 	Descr              string
+	// Warning no está vacío si se descartó color y B/N porque no cuadraban con el total.
+	Warning string
 }
 
-// Perfiles: "generic" lee solo el total estándar. "epson" lee total, color y B/N
-// de las Epson L-series/EcoTank. "custom" usa los OID que el
-// usuario indique para total, color y blanco y negro (cada uno opcional).
-// Los OID de color/B/N de cada fabricante varían; ver docs/impresoras.md.
+// Perfiles: "generic" (y "auto" sin detectar) lee solo el total estándar;
+// "custom" usa los OID que indique el usuario; cualquier otro id viene de
+// internal/profiles (profiles.json).
 func oidsFor(p store.Printer) (total, color, mono string) {
-	switch p.Profile {
-	case "epson":
-		return OIDMarkerLifeCount, OIDEpsonColor, OIDEpsonMono
-	case "custom":
+	if p.Profile == "custom" {
 		return norm(p.OIDTotal), norm(p.OIDColor), norm(p.OIDMono)
-	default:
-		return OIDMarkerLifeCount, "", ""
 	}
+	if pr, ok := profiles.ByID(p.Profile); ok {
+		return pr.OIDs()
+	}
+	return OIDMarkerLifeCount, "", ""
 }
 
 func norm(o string) string {
@@ -69,13 +74,9 @@ func Poll(p store.Printer, timeout time.Duration) (*Counters, error) {
 	if timeout == 0 {
 		timeout = DefaultTimeout
 	}
-	host, port := p.Host, uint16(161)
-	if h, ps, err := net.SplitHostPort(p.Host); err == nil {
-		n, err := strconv.Atoi(ps)
-		if err != nil || n < 1 || n > 65535 {
-			return nil, fmt.Errorf("puerto inválido %q", ps)
-		}
-		host, port = h, uint16(n)
+	host, port, err := splitHost(p.Host)
+	if err != nil {
+		return nil, err
 	}
 	oTotal, oColor, oMono := oidsFor(p)
 	if oTotal == "" && oColor == "" && oMono == "" {
@@ -96,6 +97,17 @@ func Poll(p store.Printer, timeout time.Duration) (*Counters, error) {
 		}
 	}
 	return nil, firstErr
+}
+
+func splitHost(h string) (string, uint16, error) {
+	if hh, ps, err := net.SplitHostPort(h); err == nil {
+		n, err := strconv.Atoi(ps)
+		if err != nil || n < 1 || n > 65535 {
+			return "", 0, fmt.Errorf("puerto inválido %q", ps)
+		}
+		return hh, uint16(n), nil
+	}
+	return h, 161, nil
 }
 
 var errNoResponse = errors.New("sin respuesta")
@@ -177,7 +189,18 @@ func pollVersion(p store.Printer, host string, port uint16, timeout time.Duratio
 	if c.Total == nil && c.Color == nil && c.Mono == nil {
 		return nil, fmt.Errorf("la impresora no devolvió ningún contador (¿OID no soportado o comunidad incorrecta?)")
 	}
+	c.sanity()
 	return c, nil
+}
+
+// sanity descarta color y B/N si su suma no cuadra con el total: es señal de que
+// los OID del perfil no son los de este modelo. Se conserva solo el total.
+func (c *Counters) sanity() {
+	if profiles.Check(c.Total, c.Color, c.Mono) {
+		return
+	}
+	c.Warning = fmt.Sprintf("Aviso: color (%d) + B/N (%d) no coincide con el total (%d); se usa solo el total. El perfil no corresponde a este modelo.", *c.Color, *c.Mono, *c.Total)
+	c.Color, c.Mono = nil, nil
 }
 
 // Reading convierte los contadores en una lectura lista para guardar.

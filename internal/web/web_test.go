@@ -99,3 +99,35 @@ func TestFlowSNMPAndManual(t *testing.T) {
 		t.Fatal("index")
 	}
 }
+
+func TestAutoDetectOnAdd(t *testing.T) {
+	a := snmpmock.New("public")
+	a.SetOID(snmpclient.OIDSysObjectID, "1.3.6.1.4.1.1248.1.1.3.1.3.8.2")
+	a.SetString(snmpclient.OIDSysDescr, "EPSON L3250 Series")
+	a.SetCounter(snmpclient.OIDMarkerLifeCount, 907)
+	a.SetCounter(snmpclient.OIDEpsonColor, 370)
+	a.SetCounter(snmpclient.OIDEpsonMono, 537)
+	addr, err := a.Listen("127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	st, _ := store.Open(":memory:")
+	defer st.Close()
+	h := (&Server{St: st}).Handler()
+
+	w := do(t, h, "POST", "/api/detect", map[string]any{"host": addr})
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"id":"epson"`) {
+		t.Fatalf("detect: %d %s", w.Code, w.Body.String())
+	}
+	w = do(t, h, "POST", "/api/printers", map[string]any{"name": "Oficina", "host": addr}) // sin perfil
+	var p store.Printer
+	json.Unmarshal(w.Body.Bytes(), &p)
+	if p.Profile != "epson" || p.LastColor == nil || *p.LastColor != 370 {
+		t.Fatalf("esperaba perfil epson autodetectado con color: %+v", p)
+	}
+	w = do(t, h, "GET", "/api/profiles", nil)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"id":"hp"`) {
+		t.Fatalf("profiles: %s", w.Body.String())
+	}
+}

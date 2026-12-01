@@ -66,6 +66,10 @@ Para quitar una impresora, pulsa **Quitar**. Se borra también su historial.
 
 Un **OID** es la dirección de un contador dentro de la impresora. Copy Count necesita saber qué OID leer.
 
+### Automático (recomendado)
+
+Es la opción por defecto. Copy Count identifica la marca y el modelo por SNMP y elige el perfil integrado (Epson, HP, Canon, Xerox, Lexmark, Ricoh, Kyocera, Brother, Samsung, Sharp, Konica Minolta, OKI, Toshiba, Dell, Fujifilm, Pantum). Si no reconoce la marca, usa el perfil estándar. Solo el perfil de Epson L-series está verificado; los demás aparecen como **no verificado** (ver [compatibilidad](compatibilidad.md)). Si el color y el B/N leídos no suman el total, Copy Count los descarta, guarda solo el total y muestra un aviso.
+
 ### Perfil estándar ("generic")
 
 Lee el total de páginas de por vida (`prtMarkerLifeCount`, Printer-MIB). Casi todas las impresoras de red lo soportan. Da el **total** de copias, sin separar color y blanco y negro.

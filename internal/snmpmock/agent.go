@@ -15,6 +15,7 @@ type Agent struct {
 	mu        sync.Mutex
 	counters  map[string]int64 // OID (sin punto inicial) -> valor Counter32
 	strings   map[string]string
+	oids      map[string]string // OID -> valor ObjectIdentifier (p. ej. sysObjectID)
 	community string
 	// MaxVarbinds > 0: ignora (no responde) las peticiones con más OID que este
 	// límite, como hacen algunos agentes de impresora. Delay retrasa cada respuesta.
@@ -26,7 +27,7 @@ type Agent struct {
 
 // New crea un agente con la comunidad dada.
 func New(community string) *Agent {
-	return &Agent{counters: map[string]int64{}, strings: map[string]string{}, community: community, done: make(chan struct{})}
+	return &Agent{counters: map[string]int64{}, strings: map[string]string{}, oids: map[string]string{}, community: community, done: make(chan struct{})}
 }
 
 func trim(oid string) string { return strings.TrimPrefix(oid, ".") }
@@ -42,6 +43,9 @@ func (a *Agent) AddCounter(oid string, d int64) {
 	a.mu.Unlock()
 }
 func (a *Agent) SetString(oid, v string) { a.mu.Lock(); a.strings[trim(oid)] = v; a.mu.Unlock() }
+
+// SetOID fija un valor de tipo ObjectIdentifier (p. ej. sysObjectID).
+func (a *Agent) SetOID(oid, v string) { a.mu.Lock(); a.oids[trim(oid)] = trim(v); a.mu.Unlock() }
 
 // Listen empieza a atender en addr (p. ej. "127.0.0.1:0") y devuelve la dirección real.
 func (a *Agent) Listen(addr string) (string, error) {
@@ -241,6 +245,8 @@ func (a *Agent) handle(pkt []byte) ([]byte, error) {
 			val = tlv(0x41, encUint(uint64(v))) // Counter32
 		} else if s, ok := a.strings[oid]; ok {
 			val = tlv(0x04, []byte(s))
+		} else if o, ok := a.oids[oid]; ok {
+			val = tlv(0x06, encOID(o))
 		} else {
 			val = []byte{0x80, 0x00} // noSuchObject
 		}

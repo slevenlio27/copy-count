@@ -84,3 +84,7 @@ Participar en el proyecto implica aceptar el [código de conducta](CODE_OF_CONDU
 ## Licencia
 
 Al contribuir, aceptas que tu aporte se publique bajo la [licencia MIT](LICENSE) del proyecto.
+
+## Añadir o corregir un perfil de impresora
+
+Los perfiles están en `internal/profiles/profiles.json` (un objeto por familia). Campos: `id`, `name`, `vendor`, `enterprise` (número de empresa de `sysObjectID`, `1.3.6.1.4.1.N`), `match` (expresiones regulares opcionales sobre el modelo para separar familias del mismo fabricante), `oidTotal` (opcional; por defecto `prtMarkerLifeCount`), `oidColor`, `oidMono`, `verified` y `notes`. Marca `verified: true` solo tras la prueba descrita en `docs/compatibilidad.md`, y añade un caso a `internal/profiles/profiles_test.go`. Para probar sin impresora usa `snmpmock` (ver `internal/snmpclient/detect_test.go`).

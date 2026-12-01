@@ -213,3 +213,9 @@ func (s *Store) SetPollResult(id int64, errMsg string) error {
 	_, err := s.db.Exec(`UPDATE printers SET last_poll_at=?, last_error=? WHERE id=?`, time.Now().Unix(), errMsg, id)
 	return err
 }
+
+// SetProfile cambia el perfil de contadores de una impresora.
+func (s *Store) SetProfile(id int64, profile string) error {
+	_, err := s.db.Exec(`UPDATE printers SET profile=? WHERE id=?`, profile, id)
+	return err
+}
