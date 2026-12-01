@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/slevenlio27/copy-count/internal/discover"
+	"github.com/slevenlio27/copy-count/internal/summary"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/slevenlio27/copy-count/internal/snmpclient"
 	"github.com/slevenlio27/copy-count/internal/snmpmock"
@@ -169,5 +171,31 @@ func TestDiscoverEndpoints(t *testing.T) {
 	}
 	if w := do(t, h, "GET", "/api/discover", nil); w.Code != 200 {
 		t.Fatal(w.Code)
+	}
+}
+
+func TestStatsEndpoint(t *testing.T) {
+	st, _ := store.Open(":memory:")
+	defer st.Close()
+	id, _ := st.AddPrinter(store.Printer{Name: "M", Mode: "manual"})
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.Local)
+	for _, rd := range []struct {
+		ts            time.Time
+		total, c, mon int64
+	}{{now.AddDate(0, 0, -1), 100, 40, 60}, {now, 130, 50, 80}} {
+		st.AddReading(store.Reading{PrinterID: id, TS: rd.ts.Unix(), Total: &rd.total, Color: &rd.c, Mono: &rd.mon, Source: "manual"})
+	}
+	h := (&Server{St: st, Now: func() time.Time { return now }}).Handler()
+	w := do(t, h, "GET", "/api/stats?from=2026-12-01&to=2026-12-02&group=month", nil)
+	if w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	var got summary.Stats
+	json.Unmarshal(w.Body.Bytes(), &got)
+	if got.Group != "month" || len(got.Series) != 1 || got.Totals.Total != 30 || got.Totals.Color != 10 || got.Totals.Mono != 20 {
+		t.Fatalf("%+v", got)
+	}
+	if w := do(t, h, "GET", "/api/stats?group=año", nil); w.Code != 400 {
+		t.Fatalf("grupo inválido: %d", w.Code)
 	}
 }
