@@ -254,3 +254,27 @@ func TestCostsEndpointsAndStats(t *testing.T) {
 		t.Fatalf("PUT sin JSON: %d", rec.Code)
 	}
 }
+
+func TestAlertEndpoints(t *testing.T) {
+	st, _ := store.Open(":memory:")
+	defer st.Close()
+	id, _ := st.AddPrinter(store.Printer{Name: "A", Mode: "manual"})
+	h := (&Server{St: st}).Handler()
+	if w := do(t, h, "POST", "/api/alert-rules", map[string]any{"printerId": id, "metric": "total", "period": "day", "limit": 50}); w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if w := do(t, h, "POST", "/api/alert-rules", map[string]any{"metric": "total", "period": "day", "limit": 0}); w.Code != 400 {
+		t.Fatalf("límite 0: %d", w.Code)
+	}
+	var rs []store.AlertRule
+	json.Unmarshal(do(t, h, "GET", "/api/alert-rules", nil).Body.Bytes(), &rs)
+	if len(rs) != 1 {
+		t.Fatalf("%+v", rs)
+	}
+	if w := do(t, h, "GET", "/api/alerts", nil); w.Code != 200 || strings.TrimSpace(w.Body.String()) != "[]" {
+		t.Fatalf("sin alertas debe ser []: %d %s", w.Code, w.Body)
+	}
+	if w := do(t, h, "DELETE", "/api/alert-rules/1", nil); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+}

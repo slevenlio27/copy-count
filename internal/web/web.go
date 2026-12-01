@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/slevenlio27/copy-count/internal/alerts"
 	"github.com/slevenlio27/copy-count/internal/discover"
 	"github.com/slevenlio27/copy-count/internal/export"
 	"github.com/slevenlio27/copy-count/internal/poller"
@@ -64,6 +65,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/settings", s.getSettings)
 	mux.HandleFunc("PUT /api/settings", s.putSettings)
 	mux.HandleFunc("PUT /api/printers/{id}/costs", s.putPrinterCosts)
+	mux.HandleFunc("GET /api/alerts", s.alerts)
+	mux.HandleFunc("GET /api/alert-rules", s.listRules)
+	mux.HandleFunc("POST /api/alert-rules", s.addRule)
+	mux.HandleFunc("DELETE /api/alert-rules/{id}", s.deleteRule)
 	mux.HandleFunc("GET /api/stats", s.stats)
 	mux.HandleFunc("GET /api/export.xlsx", s.exportXLSX)
 	return jsonOnly(mux)
@@ -348,6 +353,50 @@ func (s *Server) putPrinterCosts(w http.ResponseWriter, r *http.Request) {
 	}
 	p, _ := s.St.Printer(id)
 	ok(w, p)
+}
+
+func (s *Server) alerts(w http.ResponseWriter, r *http.Request) {
+	as, err := alerts.Evaluate(s.St, s.now())
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	ok(w, as)
+}
+
+func (s *Server) listRules(w http.ResponseWriter, r *http.Request) {
+	rs, err := s.St.AlertRules()
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	ok(w, rs)
+}
+
+func (s *Server) addRule(w http.ResponseWriter, r *http.Request) {
+	var in store.AlertRule
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&in); err != nil {
+		fail(w, 400, "JSON inválido")
+		return
+	}
+	if _, err := s.St.AddAlertRule(in); err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	s.listRules(w, r)
+}
+
+func (s *Server) deleteRule(w http.ResponseWriter, r *http.Request) {
+	id, good := pathID(r)
+	if !good {
+		fail(w, 400, "id inválido")
+		return
+	}
+	if err := s.St.DeleteAlertRule(id); err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	s.listRules(w, r)
 }
 
 func (s *Server) rowsWithCosts(from, to time.Time) ([]summary.Row, error) {

@@ -8,6 +8,7 @@ Cuenta cuántas copias imprimen tus impresoras, a color y en blanco y negro. Pen
 - Resumen diario por impresora (total, color, blanco y negro)
 - Estadísticas con gráficos (copias por día, semana o mes; comparación entre impresoras; color vs. blanco y negro), sin conexión a internet
 - Costos: precio por copia a color y en blanco y negro (global o por impresora), costo por impresora y mes en el panel y en el Excel
+- Alertas en el panel: límites de copias por impresora (día o mes) y aviso cuando una impresora deja de responder
 - Exportación a Excel (.xlsx) por rango de fechas
 - Un solo ejecutable para Windows, macOS y Linux; datos en un archivo SQLite local
 - Código abierto, licencia MIT
@@ -69,6 +70,7 @@ Copy Count is a small open source tool that tracks how many pages your printers 
 - It can scan your local network (private ranges only, SNMP sweep plus mDNS) and add the printers it finds in one click.
 - It draws statistics charts (per day/week/month, per-printer comparison, color vs. B/W) with plain inline SVG, so it works offline.
 - It computes costs from a per-copy price (color and B/W, global or per printer), shown per printer and month in the dashboard and the Excel export.
+- It shows alerts in the dashboard: per-printer copy limits (daily/monthly, warning at 80 %) and printers that stopped answering SNMP.
 - It shows a daily summary in a local web dashboard (the UI is in Spanish for now) and exports to Excel.
 - It is a single Go binary with SQLite storage, licensed under MIT.
 

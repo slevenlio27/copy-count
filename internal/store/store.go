@@ -77,6 +77,13 @@ CREATE TABLE IF NOT EXISTS readings(
   source TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_readings_printer_ts ON readings(printer_id, ts);
+CREATE TABLE IF NOT EXISTS alert_rules(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  printer_id INTEGER NOT NULL DEFAULT 0,
+  metric TEXT NOT NULL,
+  period TEXT NOT NULL,
+  lim INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `
 
@@ -162,7 +169,64 @@ func (s *Store) AddPrinter(p Printer) (int64, error) {
 }
 
 func (s *Store) DeletePrinter(id int64) error {
+	if _, err := s.db.Exec(`DELETE FROM alert_rules WHERE printer_id=?`, id); err != nil {
+		return err
+	}
 	_, err := s.db.Exec(`DELETE FROM printers WHERE id=?`, id)
+	return err
+}
+
+// AlertRule es un límite de copias: aviso cuando una impresora (o cada una, si
+// PrinterID es 0) llega al límite de páginas en el periodo.
+type AlertRule struct {
+	ID        int64  `json:"id"`
+	PrinterID int64  `json:"printerId"` // 0 = cada impresora
+	Metric    string `json:"metric"`    // "total" o "color"
+	Period    string `json:"period"`    // "day" o "month"
+	Limit     int64  `json:"limit"`
+}
+
+func (s *Store) AddAlertRule(r AlertRule) (int64, error) {
+	if r.Metric != "total" && r.Metric != "color" {
+		return 0, errors.New("la medida debe ser total o color")
+	}
+	if r.Period != "day" && r.Period != "month" {
+		return 0, errors.New("el periodo debe ser day o month")
+	}
+	if r.Limit < 1 || r.Limit > 1e9 {
+		return 0, errors.New("el límite debe ser un número positivo")
+	}
+	if r.PrinterID != 0 {
+		if _, err := s.Printer(r.PrinterID); err != nil {
+			return 0, errors.New("impresora no encontrada")
+		}
+	}
+	res, err := s.db.Exec(`INSERT INTO alert_rules(printer_id,metric,period,lim) VALUES(?,?,?,?)`, r.PrinterID, r.Metric, r.Period, r.Limit)
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+func (s *Store) AlertRules() ([]AlertRule, error) {
+	rows, err := s.db.Query(`SELECT id,printer_id,metric,period,lim FROM alert_rules ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []AlertRule{}
+	for rows.Next() {
+		var r AlertRule
+		if err := rows.Scan(&r.ID, &r.PrinterID, &r.Metric, &r.Period, &r.Limit); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) DeleteAlertRule(id int64) error {
+	_, err := s.db.Exec(`DELETE FROM alert_rules WHERE id=?`, id)
 	return err
 }
 
