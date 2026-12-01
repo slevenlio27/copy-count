@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/slevenlio27/copy-count/internal/discover"
+	"github.com/slevenlio27/copy-count/internal/notify"
 	"github.com/slevenlio27/copy-count/internal/summary"
 	"net/http"
 	"net/http/httptest"
@@ -276,5 +277,51 @@ func TestAlertEndpoints(t *testing.T) {
 	}
 	if w := do(t, h, "DELETE", "/api/alert-rules/1", nil); w.Code != 200 {
 		t.Fatal(w.Code)
+	}
+}
+
+func TestNotifyEndpoints(t *testing.T) {
+	st, _ := store.Open(":memory:")
+	defer st.Close()
+	var sentTo string
+	h := (&Server{St: st, Send: func(c notify.Config, subj, body string, att []notify.Attachment) error {
+		sentTo = c.To
+		return nil
+	}}).Handler()
+	cfg := map[string]any{"emailEnabled": true, "smtpHost": "smtp.example.com", "smtpPort": 587, "security": "starttls",
+		"username": "u", "password": "secreto", "from": "cc@example.com", "to": "a@example.com", "time": "20:00"}
+	if w := do(t, h, "POST", "/api/notifications/send-now", nil); w.Code != 405 && w.Code != 404 {
+		t.Logf("send-now antes de guardar: %d", w.Code)
+	}
+	if w := do(t, h, "PUT", "/api/notifications", cfg); w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	w := do(t, h, "GET", "/api/notifications", nil)
+	if strings.Contains(w.Body.String(), "secreto") || !strings.Contains(w.Body.String(), `"passwordSet":true`) {
+		t.Fatalf("la contraseña no debe salir por la API: %s", w.Body)
+	}
+	// Sin contraseña en el PUT se conserva la guardada.
+	cfg["password"] = ""
+	cfg["to"] = "b@example.com"
+	do(t, h, "PUT", "/api/notifications", cfg)
+	if c, _ := notify.Load(st); c.Password != "secreto" || c.To != "b@example.com" {
+		t.Fatalf("%+v", c)
+	}
+	// El cliente no puede falsear el estado interno.
+	cfg["lastEmail"] = "2099-01-01"
+	do(t, h, "PUT", "/api/notifications", cfg)
+	if c, _ := notify.Load(st); c.LastEmail != "" {
+		t.Fatalf("lastEmail manipulado: %q", c.LastEmail)
+	}
+	cfg["to"] = "mal"
+	if w := do(t, h, "PUT", "/api/notifications", cfg); w.Code != 400 {
+		t.Fatalf("destinatario inválido: %d", w.Code)
+	}
+	if w := do(t, h, "POST", "/api/notifications/send-now", map[string]any{}); w.Code != 200 || sentTo != "b@example.com" {
+		t.Fatalf("send-now: %d %s %q", w.Code, w.Body, sentTo)
+	}
+	do(t, h, "PUT", "/api/notifications", map[string]any{"clearPassword": true, "emailEnabled": true, "smtpHost": "smtp.example.com", "smtpPort": 587, "security": "starttls", "from": "cc@example.com", "to": "b@example.com", "time": "20:00"})
+	if c, _ := notify.Load(st); c.Password != "" {
+		t.Fatal("clearPassword no borró la contraseña")
 	}
 }

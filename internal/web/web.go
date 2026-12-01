@@ -16,6 +16,7 @@ import (
 	"github.com/slevenlio27/copy-count/internal/alerts"
 	"github.com/slevenlio27/copy-count/internal/discover"
 	"github.com/slevenlio27/copy-count/internal/export"
+	"github.com/slevenlio27/copy-count/internal/notify"
 	"github.com/slevenlio27/copy-count/internal/poller"
 	"github.com/slevenlio27/copy-count/internal/profiles"
 	"github.com/slevenlio27/copy-count/internal/snmpclient"
@@ -35,7 +36,8 @@ type Discoverer interface {
 type Server struct {
 	St   *store.Store
 	Now  func() time.Time
-	Disc Discoverer // nil: se crea el buscador estándar
+	Disc Discoverer    // nil: se crea el buscador estándar
+	Send notify.Sender // nil: SMTP real
 }
 
 func (s *Server) now() time.Time {
@@ -69,6 +71,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/alert-rules", s.listRules)
 	mux.HandleFunc("POST /api/alert-rules", s.addRule)
 	mux.HandleFunc("DELETE /api/alert-rules/{id}", s.deleteRule)
+	mux.HandleFunc("GET /api/notifications", s.getNotify)
+	mux.HandleFunc("PUT /api/notifications", s.putNotify)
+	mux.HandleFunc("POST /api/notifications/send-now", s.sendNow)
 	mux.HandleFunc("GET /api/stats", s.stats)
 	mux.HandleFunc("GET /api/export.xlsx", s.exportXLSX)
 	return jsonOnly(mux)
@@ -397,6 +402,80 @@ func (s *Server) deleteRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.listRules(w, r)
+}
+
+// notifyView es la configuración sin la contraseña (solo se informa si existe).
+type notifyView struct {
+	notify.Config
+	PasswordSet bool `json:"passwordSet"`
+}
+
+func (s *Server) getNotify(w http.ResponseWriter, r *http.Request) {
+	c, err := notify.Load(s.St)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	v := notifyView{Config: c, PasswordSet: c.Password != ""}
+	v.Password = ""
+	ok(w, v)
+}
+
+func (s *Server) putNotify(w http.ResponseWriter, r *http.Request) {
+	old, err := notify.Load(s.St)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	var in struct {
+		notify.Config
+		ClearPassword bool `json:"clearPassword"`
+	}
+	in.Config = old
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<14)).Decode(&in); err != nil {
+		fail(w, 400, "JSON inválido")
+		return
+	}
+	c := in.Config
+	switch {
+	case in.ClearPassword:
+		c.Password = ""
+	case c.Password == "":
+		c.Password = old.Password // vacío = conservar la contraseña guardada
+	}
+	// El estado interno no lo controla el cliente.
+	c.LastEmail, c.LastExport, c.LastResult = old.LastEmail, old.LastExport, old.LastResult
+	if err := notify.Save(s.St, c); err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	s.getNotify(w, r)
+}
+
+// sendNow envía ahora el resumen de hoy a los destinatarios configurados.
+func (s *Server) sendNow(w http.ResponseWriter, r *http.Request) {
+	c, err := notify.Load(s.St)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	if !c.EmailEnabled {
+		fail(w, 400, "activa y guarda el correo antes de enviar")
+		return
+	}
+	if err := c.Validate(); err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	send := s.Send
+	if send == nil {
+		send = notify.SMTP
+	}
+	if err := notify.SendDaily(s.St, c, send, s.now()); err != nil {
+		fail(w, 502, err.Error())
+		return
+	}
+	ok(w, map[string]bool{"ok": true})
 }
 
 func (s *Server) rowsWithCosts(from, to time.Time) ([]summary.Row, error) {

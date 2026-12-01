@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/slevenlio27/copy-count/internal/notify"
 	"github.com/slevenlio27/copy-count/internal/poller"
 	"github.com/slevenlio27/copy-count/internal/snmpclient"
 	"github.com/slevenlio27/copy-count/internal/snmpmock"
@@ -58,6 +59,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	go poller.Run(ctx, st, *interval)
+	go (&notify.Scheduler{St: st, Send: notify.SMTP}).Run(ctx)
 
 	srv := &http.Server{Addr: *addr, Handler: (&web.Server{St: st}).Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {

@@ -89,6 +89,35 @@ button.del{background:transparent;color:var(--err);border-color:var(--line)}
 </section>
 
 <section>
+  <h2>Correo y exportes programados</h2>
+  <form id="notform">
+    <div class="row">
+      <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="emailEnabled"> Enviar resumen diario por correo</label>
+      <label>Hora <input type="time" name="time" required></label>
+      <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="attach"> Adjuntar Excel del mes</label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label>Servidor SMTP <input name="smtpHost" placeholder="smtp.gmail.com"></label>
+      <label>Puerto <input name="smtpPort" type="number" min="1" max="65535" style="width:90px"></label>
+      <label>Seguridad <select name="security"><option value="starttls">STARTTLS (587)</option><option value="ssl">SSL/TLS (465)</option><option value="none">Ninguna</option></select></label>
+      <label>Usuario <input name="username" autocomplete="off"></label>
+      <label>Contraseña <input name="password" type="password" autocomplete="new-password" placeholder="(sin cambios)"></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label>Remitente <input name="from" placeholder="copycount@ejemplo.com"></label>
+      <label>Destinatarios (separados por coma) <input name="to" size="32" placeholder="jefe@ejemplo.com"></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label>Exporte automático a Excel
+        <select name="exportFreq"><option value="">Apagado</option><option value="daily">Cada día</option><option value="weekly">Cada semana (domingo)</option><option value="monthly">Cada mes (último día)</option></select></label>
+      <label>Carpeta <input name="exportDir" size="32" placeholder="/home/usuario/Documentos/exportes"></label>
+    </div>
+    <div class="row" style="margin-top:10px"><button>Guardar</button><button type="button" class="sec" id="sendnow">Enviar resumen ahora</button><span id="notres" class="mut"></span></div>
+  </form>
+  <p class="mut">La contraseña se guarda en la base de datos de este equipo sin cifrar; usa una contraseña de aplicación, no la principal. Si el programa estaba apagado a la hora indicada, la tarea corre al volver a abrirlo ese mismo día.</p>
+</section>
+
+<section>
   <h2>Costos</h2>
   <form id="costform" class="row">
     <label>Moneda <input name="currency" size="5" maxlength="8" required></label>
@@ -244,6 +273,20 @@ $('#ruleform').onsubmit=async e=>{e.preventDefault();const f=e.target;
   try{await api('/api/alert-rules',{method:'POST',body:{printerId:+f.printerId.value,metric:f.metric.value,period:f.period.value,limit:+f.limit.value}});f.limit.value='';toast('Límite agregado');refresh()}catch(err){toast(err.message)}};
 document.addEventListener('click',async e=>{const id=e.target.dataset.delrule;if(!id)return;
   try{await api('/api/alert-rules/'+id,{method:'DELETE'});refresh()}catch(err){toast(err.message)}});
+const nf=$('#notform');
+async function loadNotify(){
+  const c=await api('/api/notifications');
+  for(const k of['emailEnabled','attach'])nf[k].checked=!!c[k];
+  for(const k of['time','smtpHost','smtpPort','security','username','from','to','exportFreq','exportDir'])nf[k].value=c[k]??'';
+  nf.password.value='';nf.password.placeholder=c.passwordSet?'(guardada; vacío = sin cambios)':'';
+  $('#notres').textContent=c.lastResult?'Última tarea: '+c.lastResult:'';
+}
+nf.onsubmit=async e=>{e.preventDefault();
+  const b={emailEnabled:nf.emailEnabled.checked,attach:nf.attach.checked,smtpPort:+nf.smtpPort.value};
+  for(const k of['time','smtpHost','security','username','password','from','to','exportFreq','exportDir'])b[k]=nf[k].value.trim();
+  try{await api('/api/notifications',{method:'PUT',body:b});toast('Configuración guardada');loadNotify()}catch(err){toast(err.message)}};
+$('#sendnow').onclick=async()=>{$('#sendnow').disabled=true;
+  try{await api('/api/notifications/send-now',{method:'POST',body:{}});toast('Resumen enviado')}catch(err){toast(err.message)}$('#sendnow').disabled=false};
 const cf=$('#costform');
 async function loadSettings(){SET=await api('/api/settings');cf.currency.value=SET.currency;cf.costColor.value=SET.costColor;cf.costMono.value=SET.costMono}
 cf.onsubmit=async e=>{e.preventDefault();
@@ -271,6 +314,7 @@ document.addEventListener('submit',async e=>{
 });
 $('#cmonth').onchange=()=>loadCosts().catch(e=>toast(e.message));
 async function refresh(){await loadSettings();await loadPrinters();await loadSummary();await loadStats().catch(()=>{});await loadCosts().catch(()=>{});await loadAlerts().catch(()=>{})}
+loadNotify().catch(()=>{});
 document.addEventListener('click',async e=>{
   const poll=e.target.dataset.poll,del=e.target.dataset.del;
   try{
