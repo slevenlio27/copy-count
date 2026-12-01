@@ -84,6 +84,17 @@ CREATE TABLE IF NOT EXISTS alert_rules(
   period TEXT NOT NULL,
   lim INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS supplies(
+  printer_id INTEGER NOT NULL REFERENCES printers(id) ON DELETE CASCADE,
+  idx INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  color TEXT NOT NULL DEFAULT '',
+  waste INTEGER NOT NULL DEFAULT 0,
+  percent INTEGER,
+  state TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY(printer_id, idx)
+);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `
 
@@ -391,6 +402,55 @@ func (s *Store) SetSettings(in Settings) error {
 		}
 	}
 	return nil
+}
+
+// Supply es el último estado conocido de un consumible de una impresora.
+type Supply struct {
+	PrinterID int64  `json:"printerId"`
+	Name      string `json:"name"`
+	Color     string `json:"color"`
+	Waste     bool   `json:"waste"`   // recipiente de residuos: el porcentaje indica cuánto se llenó
+	Percent   *int   `json:"percent"` // nil = la impresora no informa la cantidad
+	State     string `json:"state"`   // "level", "ok" o "unknown"
+	UpdatedAt int64  `json:"updatedAt"`
+}
+
+// ReplaceSupplies sustituye los consumibles guardados de una impresora.
+func (s *Store) ReplaceSupplies(printerID int64, list []Supply) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`DELETE FROM supplies WHERE printer_id=?`, printerID); err != nil {
+		return err
+	}
+	now := time.Now().Unix()
+	for i, x := range list {
+		if _, err := tx.Exec(`INSERT INTO supplies(printer_id,idx,name,color,waste,percent,state,updated_at) VALUES(?,?,?,?,?,?,?,?)`,
+			printerID, i+1, x.Name, x.Color, x.Waste, x.Percent, x.State, now); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// Supplies devuelve los consumibles de todas las impresoras (por impresora y orden de lectura).
+func (s *Store) Supplies() ([]Supply, error) {
+	rows, err := s.db.Query(`SELECT printer_id,name,color,waste,percent,state,updated_at FROM supplies ORDER BY printer_id, idx`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Supply{}
+	for rows.Next() {
+		var x Supply
+		if err := rows.Scan(&x.PrinterID, &x.Name, &x.Color, &x.Waste, &x.Percent, &x.State, &x.UpdatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, x)
+	}
+	return out, rows.Err()
 }
 
 // Setting lee un ajuste suelto ("" si no existe).

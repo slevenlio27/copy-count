@@ -71,3 +71,12 @@ No incluyas datos privados en la prueba: la IP de la impresora, nombres de red o
 ## Epson: "sin respuesta" aunque `snmpget` funcione
 
 Algunas Epson tardan varios segundos en contestar o ignoran las peticiones con varios OID. Copy Count pide cada OID por separado, espera 5 s por intento (2 reintentos) y prueba SNMP v1 si v2c no responde. Si aun así falla, comprueba que SNMP esté activo en la impresora y que la IP sea la correcta.
+
+## Nivel de tinta y tóner
+
+Se lee `prtMarkerSuppliesLevel` / `prtMarkerSuppliesMaxCapacity` (Printer-MIB, `1.3.6.1.2.1.43.11.1.1.9` y `.8`). Si ambos valen -2 la impresora no informa la cantidad.
+
+| Marca | Modelo | Resultado | Notas |
+|---|---|---|---|
+| Epson | L3250 (EcoTank) | **No informa nivel** | Verificado con un volcado SNMP completo: las 4 botellas aparecen con nivel y capacidad -2 en `1.3.6.1.2.1.43.11.1.1.8/9` y también en la tabla propia de Epson (`1.3.6.1.4.1.1248.1.2.2.28.1.1.2/3`). No hay tabla de alertas (`prtAlert`). |
+| Otras | — | Sin verificar | Los perfiles láser suelen informar porcentaje; confírmalo y agrégalo aquí. |

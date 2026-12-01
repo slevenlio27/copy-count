@@ -325,3 +325,17 @@ func TestNotifyEndpoints(t *testing.T) {
 		t.Fatal("clearPassword no borró la contraseña")
 	}
 }
+
+func TestSuppliesEndpoint(t *testing.T) {
+	st, _ := store.Open(":memory:")
+	defer st.Close()
+	id, _ := st.AddPrinter(store.Printer{Name: "A", Mode: "manual"})
+	p := 40
+	st.ReplaceSupplies(id, []store.Supply{{Name: "Black", Color: "black", Percent: &p, State: "level"}, {Name: "Cyan", State: "unknown"}})
+	h := (&Server{St: st}).Handler()
+	var got []store.Supply
+	json.Unmarshal(do(t, h, "GET", "/api/supplies", nil).Body.Bytes(), &got)
+	if len(got) != 2 || got[0].Percent == nil || *got[0].Percent != 40 || got[1].Percent != nil {
+		t.Fatalf("%+v", got)
+	}
+}

@@ -85,6 +85,21 @@ func runMock(args []string) {
 	a.SetCounter(snmpclient.OIDMarkerLifeCount, 5000)
 	a.SetCounter(oidColor, 1000)
 	a.SetCounter(oidMono, 4000)
+	// Consumibles de ejemplo (Printer-MIB): negro 80 %, cian 12 %, magenta sin dato y caja de residuos 92 %.
+	for i, sp := range []struct {
+		name, color    string
+		class, max, lv int64
+	}{{"Tóner negro", "black", 3, 100, 80}, {"Tóner cian", "cyan", 3, 100, 12}, {"Tóner magenta", "magenta", 3, -2, -2}, {"Caja de residuos", "", 4, 100, 92}} {
+		n := fmt.Sprint(i + 1)
+		a.SetString(".1.3.6.1.2.1.43.11.1.1.6.1."+n, sp.name)
+		a.SetInt(".1.3.6.1.2.1.43.11.1.1.4.1."+n, sp.class)
+		a.SetInt(".1.3.6.1.2.1.43.11.1.1.8.1."+n, sp.max)
+		a.SetInt(".1.3.6.1.2.1.43.11.1.1.9.1."+n, sp.lv)
+		if sp.color != "" {
+			a.SetInt(".1.3.6.1.2.1.43.11.1.1.3.1."+n, int64(i+1))
+			a.SetString(".1.3.6.1.2.1.43.12.1.1.4.1."+n, sp.color)
+		}
+	}
 	real, err := a.Listen(*addr)
 	if err != nil {
 		log.Fatal(err)

@@ -28,6 +28,9 @@ button.del{background:transparent;color:var(--err);border-color:var(--line)}
 .empty{color:var(--mut);padding:12px 0}
 #msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px;display:none}
 .hide{display:none}
+.sup{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:4px}
+.sup .bar{flex:0 0 140px;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.sup .bar i{display:block;height:100%}
 .alert{border-radius:8px;padding:8px 12px;margin-top:8px;border:1px solid var(--line);border-left:4px solid var(--warn)}
 .alert.critical{border-left-color:var(--err)}
 .chart{width:100%;height:auto;display:block}
@@ -195,8 +198,20 @@ async function loadSummary(){
   else t+=`<tr><th>Total</th><th class="n">${fmt(a)}</th><th class="n col">${fmt(b)}</th><th class="n bn">${fmt(c)}</th><th></th>${priced()?`<th class="n">${money(k)}</th>`:''}</tr>`;
   $('#sumtable').innerHTML=t;
 }
+const SUPCOL={black:'#4b5563',cyan:'#00aeef',magenta:'#e6007e',yellow:'#f5c400'};
+function suppliesHTML(list){
+  if(!list.length)return '';
+  if(list.every(x=>x.percent==null&&x.state!=='ok'))
+    return `<div class="mut" style="margin-top:4px">Consumibles (${esc(list.map(x=>x.name).join(', '))}): esta impresora no informa el nivel por SNMP.</div>`;
+  return list.map(x=>{
+    const c=SUPCOL[x.color]||'var(--acc)',p=x.percent;
+    const low=p!=null&&(x.waste?p>=90:p<=15);
+    const val=p!=null?p+' %'+(x.waste?' lleno':''):x.state==='ok'?'queda, cantidad desconocida':'sin dato';
+    return `<div class="sup"><span style="min-width:170px">${esc(x.name)}</span><span class="bar"><i style="width:${p==null?0:p}%;background:${c}"></i></span><span class="${low?'err':'mut'}">${val}${low?' ⚠':''}</span></div>`}).join('');
+}
 async function loadPrinters(){
-  const ps=await api('/api/printers');
+  const[ps,sup]=await Promise.all([api('/api/printers'),api('/api/supplies')]);
+  const supBy={};for(const x of sup)(supBy[x.printerId]=supBy[x.printerId]||[]).push(x);
   if(!ps.length){$('#printers').innerHTML='<div class="empty">Agrega tu primera impresora abajo.</div>';return}
   $('#printers').innerHTML=ps.map(p=>`
    <div style="padding:10px 0;border-bottom:1px solid var(--line)">
@@ -209,6 +224,7 @@ async function loadPrinters(){
     ${p.mode==='snmp'?`<div class="mut">Perfil: ${esc(pname(p.profile))}</div>`:''}
     ${p.lastError?(p.lastError.startsWith('Aviso:')?`<div class="mut" style="color:#b45309">${esc(p.lastError)}</div>`:`<div class="err">Último error: ${esc(p.lastError)}</div>`):''}
     ${p.lastReadAt?`<div class="mut">Última lectura: ${new Date(p.lastReadAt*1000).toLocaleString('es')}</div>`:''}
+    ${suppliesHTML(supBy[p.id]||[])}
     ${p.mode==='manual'?`<form class="row manual" data-id="${p.id}" style="margin-top:6px">
       <label>Total <input name="total" type="number" min="0"></label>
       <label>Color <input name="color" type="number" min="0"></label>
