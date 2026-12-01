@@ -73,6 +73,19 @@ button.del{background:transparent;color:var(--err);border-color:var(--line)}
 </section>
 
 <section>
+  <h2>Costos</h2>
+  <form id="costform" class="row">
+    <label>Moneda <input name="currency" size="5" maxlength="8" required></label>
+    <label>Precio copia a color <input name="costColor" type="number" min="0" step="0.01" required></label>
+    <label>Precio copia B/N <input name="costMono" type="number" min="0" step="0.01" required></label>
+    <button>Guardar precios</button>
+  </form>
+  <p class="mut">Precio global. Puedes poner un precio propio a cada impresora en la tabla (vacío = usa el global). Las páginas sin desglose se cobran al precio de B/N.</p>
+  <div class="row"><label>Mes <input type="month" id="cmonth"></label></div>
+  <div id="ctable" style="margin-top:8px"></div>
+</section>
+
+<section>
   <h2>Impresoras</h2>
   <div id="printers"></div>
 </section>
@@ -121,18 +134,20 @@ async function api(path,opt={}){
   if(!r.ok)throw new Error(j.error||r.statusText);
   return j;
 }
-let PROFILES=[];
+let PROFILES=[],SET={currency:'$',costColor:0,costMono:0};
+const priced=()=>SET.costColor>0||SET.costMono>0;
+const money=v=>SET.currency+' '+(v||0).toLocaleString('es',{minimumFractionDigits:2,maximumFractionDigits:2});
 const pname=id=>{const p=PROFILES.find(x=>x.id===id);return p?p.name+(p.verified?'':' (no verificado)'):id==='auto'?'detectando…':id==='custom'?'Personalizado':id};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 async function loadSummary(){
   const rows=await api('/api/summary?from='+$('#day').value);
-  let t='<tr><th>Impresora</th><th class="n">Total</th><th class="n">Color</th><th class="n">Blanco y negro</th><th class="n">Lecturas</th></tr>';
-  let a=0,b=0,c=0;
-  for(const r of rows){a+=r.total||0;b+=r.color||0;c+=r.mono||0;
-    t+=`<tr><td>${esc(r.printer)}</td><td class="n">${fmt(r.total)}</td><td class="n col">${fmt(r.color)}</td><td class="n bn">${fmt(r.mono)}</td><td class="n mut">${r.readings}</td></tr>`}
-  if(!rows.length)t+='<tr><td colspan="5" class="empty">Aún no hay impresoras.</td></tr>';
-  else t+=`<tr><th>Total</th><th class="n">${fmt(a)}</th><th class="n col">${fmt(b)}</th><th class="n bn">${fmt(c)}</th><th></th></tr>`;
+  let t='<tr><th>Impresora</th><th class="n">Total</th><th class="n">Color</th><th class="n">Blanco y negro</th><th class="n">Lecturas</th>'+(priced()?'<th class="n">Costo</th>':'')+'</tr>';
+  let a=0,b=0,c=0,k=0;
+  for(const r of rows){a+=r.total||0;b+=r.color||0;c+=r.mono||0;k+=r.cost||0;
+    t+=`<tr><td>${esc(r.printer)}</td><td class="n">${fmt(r.total)}</td><td class="n col">${fmt(r.color)}</td><td class="n bn">${fmt(r.mono)}</td><td class="n mut">${r.readings}</td>${priced()?`<td class="n">${money(r.cost)}</td>`:''}</tr>`}
+  if(!rows.length)t+='<tr><td colspan="6" class="empty">Aún no hay impresoras.</td></tr>';
+  else t+=`<tr><th>Total</th><th class="n">${fmt(a)}</th><th class="n col">${fmt(b)}</th><th class="n bn">${fmt(c)}</th><th></th>${priced()?`<th class="n">${money(k)}</th>`:''}</tr>`;
   $('#sumtable').innerHTML=t;
 }
 async function loadPrinters(){
@@ -196,12 +211,38 @@ async function loadStats(){
   const st=await api(`/api/stats?from=${iso(from)}&to=${iso(to)}&group=${g}`);
   $('#sgl').textContent={day:'día',week:'semana',month:'mes'}[g];
   const t=st.totals,pct=v=>t.total?Math.round(100*v/t.total)+' %':'—';
-  $('#stiles').innerHTML=`<div class="tile"><span class="mut">Total</span><b>${fmt(t.total)}</b></div><div class="tile"><span class="mut">Color</span><b class="col">${fmt(t.color)}</b><span class="mut">${pct(t.color)}</span></div><div class="tile"><span class="mut">Blanco y negro</span><b class="bn">${fmt(t.mono)}</b><span class="mut">${pct(t.mono)}</span></div>`+(t.unsplit?`<div class="tile"><span class="mut">Sin desglose</span><b>${fmt(t.unsplit)}</b></div>`:'');
+  $('#stiles').innerHTML=`<div class="tile"><span class="mut">Total</span><b>${fmt(t.total)}</b></div><div class="tile"><span class="mut">Color</span><b class="col">${fmt(t.color)}</b><span class="mut">${pct(t.color)}</span></div><div class="tile"><span class="mut">Blanco y negro</span><b class="bn">${fmt(t.mono)}</b><span class="mut">${pct(t.mono)}</span></div>`+(t.unsplit?`<div class="tile"><span class="mut">Sin desglose</span><b>${fmt(t.unsplit)}</b></div>`:'')+(priced()?`<div class="tile"><span class="mut">Costo</span><b>${money(t.cost)}</b></div>`:'');
   stackedBars($('#schart'),st.series.map(p=>({...p,label:periodLabel(p.period,g)})),'Copias por periodo');
   hBars($('#spchart'),st.byPrinter.map(p=>({...p,label:p.printer})));
 }
 $('#srange').onchange=$('#sgroup').onchange=()=>loadStats().catch(e=>toast(e.message));
-async function refresh(){await loadPrinters();await loadSummary();await loadStats().catch(()=>{})}
+const cf=$('#costform');
+async function loadSettings(){SET=await api('/api/settings');cf.currency.value=SET.currency;cf.costColor.value=SET.costColor;cf.costMono.value=SET.costMono}
+cf.onsubmit=async e=>{e.preventDefault();
+  try{SET=await api('/api/settings',{method:'PUT',body:{currency:cf.currency.value.trim(),costColor:+cf.costColor.value,costMono:+cf.costMono.value}});toast('Precios guardados');refresh()}catch(err){toast(err.message)}};
+async function loadCosts(){
+  const v=$('#cmonth').value;if(!v)return;
+  const[y,m]=v.split('-').map(Number),from=new Date(y,m-1,1),to=new Date(y,m,0);
+  const[st,ps]=await Promise.all([api(`/api/stats?from=${iso(from)}&to=${iso(to)}&group=month`),api('/api/printers')]);
+  const byId=Object.fromEntries(ps.map(p=>[p.id,p]));
+  const num=x=>x==null?'':x;
+  let t='<table><tr><th>Impresora</th><th class="n">Color</th><th class="n">B/N</th><th>Precio propio color / B/N</th><th class="n">Costo del mes</th></tr>';
+  for(const r of st.byPrinter){const p=byId[r.printerId]||{};
+    t+=`<tr><td>${esc(r.printer)}</td><td class="n col">${fmt(r.color)}</td><td class="n bn">${fmt(r.mono+r.unsplit)}</td>
+    <td><form class="row pcost" data-id="${r.printerId}"><input name="c" type="number" min="0" step="0.01" style="width:90px" placeholder="${SET.costColor}" value="${num(p.costColor)}" aria-label="Precio color de ${esc(r.printer)}"><input name="m" type="number" min="0" step="0.01" style="width:90px" placeholder="${SET.costMono}" value="${num(p.costMono)}" aria-label="Precio B/N de ${esc(r.printer)}"><button class="sec">Guardar</button></form></td>
+    <td class="n">${money(r.cost)}</td></tr>`}
+  if(!st.byPrinter.length)t+='<tr><td colspan="5" class="empty">Aún no hay impresoras.</td></tr>';
+  else t+=`<tr><th>Total</th><th></th><th></th><th></th><th class="n">${money(st.totals.cost)}</th></tr>`;
+  $('#ctable').innerHTML=t+'</table>'+(priced()?'':'<p class="mut">Escribe los precios arriba para ver el costo.</p>');
+}
+document.addEventListener('submit',async e=>{
+  if(!e.target.classList.contains('pcost'))return;
+  e.preventDefault();
+  const f=e.target,val=k=>f[k].value===''?null:+f[k].value;
+  try{await api(`/api/printers/${f.dataset.id}/costs`,{method:'PUT',body:{costColor:val('c'),costMono:val('m')}});toast('Precio guardado');refresh()}catch(err){toast(err.message)}
+});
+$('#cmonth').onchange=()=>loadCosts().catch(e=>toast(e.message));
+async function refresh(){await loadSettings();await loadPrinters();await loadSummary();await loadStats().catch(()=>{});await loadCosts().catch(()=>{})}
 document.addEventListener('click',async e=>{
   const poll=e.target.dataset.poll,del=e.target.dataset.del;
   try{
@@ -263,6 +304,7 @@ af.onsubmit=async e=>{
   catch(err){toast(err.message)}
 };
 $('#day').value=$('#xfrom').value=$('#xto').value=iso(new Date());
+$('#cmonth').value=iso(new Date()).slice(0,7);
 $('#day').onchange=loadSummary;
 $('#today').onclick=()=>{$('#day').value=iso(new Date());loadSummary()};
 $('#xlsx').onclick=()=>{location.href=`/api/export.xlsx?from=${$('#xfrom').value}&to=${$('#xto').value}`};

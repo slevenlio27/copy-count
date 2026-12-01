@@ -2,8 +2,10 @@
 package web
 
 import (
+	"database/sql"
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net"
@@ -59,6 +61,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/discover", s.startDiscover)
 	mux.HandleFunc("GET /api/discover", s.discoverStatus)
 	mux.HandleFunc("GET /api/summary", s.summary)
+	mux.HandleFunc("GET /api/settings", s.getSettings)
+	mux.HandleFunc("PUT /api/settings", s.putSettings)
+	mux.HandleFunc("PUT /api/printers/{id}/costs", s.putPrinterCosts)
 	mux.HandleFunc("GET /api/stats", s.stats)
 	mux.HandleFunc("GET /api/export.xlsx", s.exportXLSX)
 	return jsonOnly(mux)
@@ -68,7 +73,7 @@ func (s *Server) Handler() http.Handler {
 // abierta en el navegador envíe formularios a este servidor local.
 func jsonOnly(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost || r.Method == http.MethodDelete {
+		if r.Method == http.MethodPost || r.Method == http.MethodDelete || r.Method == http.MethodPut {
 			if r.Header.Get("Content-Type") != "application/json" && r.Header.Get("X-Requested-With") != "copy-count" {
 				fail(w, 415, "se esperaba application/json")
 				return
@@ -288,7 +293,7 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, err.Error())
 		return
 	}
-	rows, err := summary.Range(s.St, from, to)
+	rows, err := s.rowsWithCosts(from, to)
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
@@ -297,6 +302,60 @@ func (s *Server) summary(w http.ResponseWriter, r *http.Request) {
 		rows = []summary.Row{}
 	}
 	ok(w, rows)
+}
+
+func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
+	set, err := s.St.Settings()
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	ok(w, set)
+}
+
+func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
+	var in store.Settings
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&in); err != nil {
+		fail(w, 400, "JSON inválido")
+		return
+	}
+	if err := s.St.SetSettings(in); err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	s.getSettings(w, r)
+}
+
+// putPrinterCosts fija el precio propio de una impresora; null borra el precio y vuelve al global.
+func (s *Server) putPrinterCosts(w http.ResponseWriter, r *http.Request) {
+	id, good := pathID(r)
+	if !good {
+		fail(w, 400, "id inválido")
+		return
+	}
+	var in struct{ CostColor, CostMono *float64 }
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&in); err != nil {
+		fail(w, 400, "JSON inválido")
+		return
+	}
+	switch err := s.St.SetPrinterCosts(id, in.CostColor, in.CostMono); {
+	case errors.Is(err, sql.ErrNoRows):
+		fail(w, 404, "impresora no encontrada")
+		return
+	case err != nil:
+		fail(w, 400, err.Error())
+		return
+	}
+	p, _ := s.St.Printer(id)
+	ok(w, p)
+}
+
+func (s *Server) rowsWithCosts(from, to time.Time) ([]summary.Row, error) {
+	rows, err := summary.Range(s.St, from, to)
+	if err != nil {
+		return nil, err
+	}
+	return summary.WithCosts(s.St, rows)
 }
 
 // stats agrega el resumen diario por día, semana o mes (group=day|week|month).
@@ -314,7 +373,7 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "agrupación inválida (day, week o month)")
 		return
 	}
-	rows, err := summary.Range(s.St, from, to)
+	rows, err := s.rowsWithCosts(from, to)
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
@@ -328,12 +387,13 @@ func (s *Server) exportXLSX(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, err.Error())
 		return
 	}
-	rows, err := summary.Range(s.St, from, to)
+	rows, err := s.rowsWithCosts(from, to)
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
 	}
-	data, err := export.Excel(rows)
+	set, _ := s.St.Settings()
+	data, err := export.Excel(rows, set.Currency)
 	if err != nil {
 		fail(w, 500, err.Error())
 		return

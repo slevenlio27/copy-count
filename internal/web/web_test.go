@@ -199,3 +199,58 @@ func TestStatsEndpoint(t *testing.T) {
 		t.Fatalf("grupo inválido: %d", w.Code)
 	}
 }
+
+func TestCostsEndpointsAndStats(t *testing.T) {
+	st, _ := store.Open(":memory:")
+	defer st.Close()
+	id, _ := st.AddPrinter(store.Printer{Name: "M", Mode: "manual"})
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.Local)
+	for _, rd := range []struct {
+		ts            time.Time
+		total, c, mon int64
+	}{{now.AddDate(0, 0, -1), 100, 40, 60}, {now, 130, 50, 80}} {
+		st.AddReading(store.Reading{PrinterID: id, TS: rd.ts.Unix(), Total: &rd.total, Color: &rd.c, Mono: &rd.mon, Source: "manual"})
+	}
+	h := (&Server{St: st, Now: func() time.Time { return now }}).Handler()
+
+	if w := do(t, h, "PUT", "/api/settings", map[string]any{"currency": "€", "costColor": 0.5, "costMono": 0.1}); w.Code != 200 {
+		t.Fatalf("ajustes: %d %s", w.Code, w.Body)
+	}
+	if w := do(t, h, "PUT", "/api/settings", map[string]any{"currency": "$", "costColor": -1}); w.Code != 400 {
+		t.Fatalf("precio negativo: %d", w.Code)
+	}
+	var set store.Settings
+	json.Unmarshal(do(t, h, "GET", "/api/settings", nil).Body.Bytes(), &set)
+	if set.Currency != "€" || set.CostColor != 0.5 || set.CostMono != 0.1 {
+		t.Fatalf("%+v", set)
+	}
+	url := "/api/stats?from=2026-12-01&to=2026-12-02&group=month"
+	var got summary.Stats
+	json.Unmarshal(do(t, h, "GET", url, nil).Body.Bytes(), &got)
+	if got.Totals.Cost != 7 { // color 10*0.5 + B/N 20*0.1
+		t.Fatalf("costo global: %v", got.Totals.Cost)
+	}
+	// Precio propio solo para color.
+	if w := do(t, h, "PUT", "/api/printers/1/costs", map[string]any{"costColor": 1.0, "costMono": nil}); w.Code != 200 {
+		t.Fatalf("precio propio: %d %s", w.Code, w.Body)
+	}
+	json.Unmarshal(do(t, h, "GET", url, nil).Body.Bytes(), &got)
+	if got.Totals.Cost != 12 || got.ByPrinter[0].Cost != 12 { // 10*1 + 20*0.1
+		t.Fatalf("costo por impresora: %+v", got)
+	}
+	var sum []summary.Row
+	json.Unmarshal(do(t, h, "GET", "/api/summary?from=2026-12-02", nil).Body.Bytes(), &sum)
+	if len(sum) != 1 || sum[0].Cost != 12 {
+		t.Fatalf("resumen del día: %+v", sum)
+	}
+	if w := do(t, h, "PUT", "/api/printers/99/costs", map[string]any{}); w.Code != 404 {
+		t.Fatalf("404: %d", w.Code)
+	}
+	// Sin JSON no se aceptan escrituras (protección contra formularios de otras páginas).
+	req := httptest.NewRequest("PUT", "/api/settings", strings.NewReader("currency=x"))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != 415 {
+		t.Fatalf("PUT sin JSON: %d", rec.Code)
+	}
+}
