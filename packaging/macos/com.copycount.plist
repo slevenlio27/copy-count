@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Agente de usuario: arranca Copy Count al iniciar sesión.
+     Instalar:  cp com.copycount.plist ~/Library/LaunchAgents/ && launchctl load ~/Library/LaunchAgents/com.copycount.plist
+     Ajusta la ruta de ProgramArguments si el binario no está en /usr/local/bin. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.copycount</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/copy-count</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardErrorPath</key><string>/tmp/copy-count.log</string>
+  <key>StandardOutPath</key><string>/tmp/copy-count.log</string>
+</dict>
+</plist>

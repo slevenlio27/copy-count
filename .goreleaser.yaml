@@ -1,0 +1,76 @@
+# GoReleaser: compila y publica Copy Count para Linux, macOS y Windows.
+# Prueba local sin publicar:  goreleaser release --snapshot --clean --skip=publish
+version: 2
+project_name: copy-count
+
+before:
+  hooks:
+    - go mod tidy
+    - go test ./...
+
+builds:
+  - id: copy-count
+    main: ./cmd/copy-count
+    binary: copy-count
+    env: [CGO_ENABLED=0]
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: ["-s -w -X main.version={{.Version}}"]
+  # En Windows el binario es de "ventana" (sin consola) para que, al arrancar
+  # con la sesión, no aparezca una ventana negra. El panel se abre en el navegador.
+  - id: copy-count-windows
+    main: ./cmd/copy-count
+    binary: copy-count
+    env: [CGO_ENABLED=0]
+    goos: [windows]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: ["-s -w -H=windowsgui -X main.version={{.Version}}"]
+
+archives:
+  - id: default
+    formats: [tar.gz]
+    format_overrides:
+      - { goos: windows, formats: [zip] }
+    name_template: "copy-count_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - src: packaging/linux/copy-count.service
+        dst: extras/systemd/copy-count.service
+      - src: packaging/macos/com.copycount.plist
+        dst: extras/launchd/com.copycount.plist
+
+nfpms:
+  - id: linux-packages
+    package_name: copy-count
+    ids: [copy-count]
+    formats: [deb, rpm]
+    vendor: Copy Count
+    homepage: https://github.com/slevenlio27/copy-count
+    maintainer: Copy Count <noreply@users.noreply.github.com>
+    description: Contador de copias (color y B/N) por impresora, con panel web y exportación a Excel.
+    license: MIT
+    contents:
+      - src: packaging/linux/copy-count.service
+        dst: /usr/lib/systemd/system/copy-count.service
+      - src: LICENSE
+        dst: /usr/share/doc/copy-count/LICENSE
+    scripts:
+      postinstall: packaging/linux/postinstall.sh
+      preremove: packaging/linux/preremove.sh
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+changelog:
+  sort: asc
+  filters:
+    exclude: ["^docs:", "^test:", "^ci:", "Merge pull request"]
+
+release:
+  # Los instaladores de Windows (.exe) los añade el workflow después.
+  draft: false
+  prerelease: auto

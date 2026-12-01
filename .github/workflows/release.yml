@@ -1,0 +1,81 @@
+name: Release
+# Se ejecuta al subir una etiqueta de versión, p. ej.:  git tag v0.1.0 && git push origin v0.1.0
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Etiqueta existente a publicar (vX.Y.Z)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  goreleaser:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.t.outputs.tag }}
+    steps:
+      - id: t
+        run: echo "tag=${{ github.event.inputs.tag || github.ref_name }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ steps.t.outputs.tag }}
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  windows-installer:
+    needs: goreleaser
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ needs.goreleaser.outputs.tag }}" }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: Compilar copy-count.exe
+        shell: bash
+        run: |
+          VERSION="${TAG#v}"
+          mkdir -p dist/windows
+          CGO_ENABLED=0 GOOS=windows GOARCH=${{ matrix.arch }} go build -trimpath \
+            -ldflags "-s -w -H=windowsgui -X main.version=${VERSION}" \
+            -o dist/windows/copy-count.exe ./cmd/copy-count
+        env:
+          TAG: ${{ needs.goreleaser.outputs.tag }}
+      - name: Instalar Inno Setup si falta
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue) -and -not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+      - name: Crear instalador
+        shell: pwsh
+        env:
+          TAG: ${{ needs.goreleaser.outputs.tag }}
+        run: |
+          $v = $env:TAG.TrimStart('v')
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          & $iscc "/DAppVersion=$v" "/DArch=${{ matrix.arch }}" packaging\windows\copy-count.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem dist\installers | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($_.Name)" | Out-File -Encoding ascii "$($_.FullName).sha256"
+          }
+      - name: Subir al release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.goreleaser.outputs.tag }}
+        run: gh release upload "$TAG" dist/installers/* --clobber
