@@ -10,13 +10,14 @@ import (
 // Row son las páginas impresas por una impresora en un día.
 // Color y Mono son nil si la impresora nunca informó ese contador.
 type Row struct {
-	Date      string `json:"date"` // AAAA-MM-DD
-	PrinterID int64  `json:"printerId"`
-	Printer   string `json:"printer"`
-	Total     *int64 `json:"total"`
-	Color     *int64 `json:"color"`
-	Mono      *int64 `json:"mono"`
-	Readings  int    `json:"readings"`
+	Date      string  `json:"date"` // AAAA-MM-DD
+	PrinterID int64   `json:"printerId"`
+	Printer   string  `json:"printer"`
+	Total     *int64  `json:"total"`
+	Color     *int64  `json:"color"`
+	Mono      *int64  `json:"mono"`
+	Readings  int     `json:"readings"`
+	Cost      float64 `json:"cost"` // se llena con WithCosts
 }
 
 // Delta suma los incrementos de un contador acumulado. base es el último valor

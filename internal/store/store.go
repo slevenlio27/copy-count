@@ -4,6 +4,8 @@ package store
 import (
 	"database/sql"
 	"errors"
+	"strconv"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -27,6 +29,16 @@ type Printer struct {
 	LastColor  *int64 `json:"lastColor"`
 	LastMono   *int64 `json:"lastMono"`
 	LastReadAt int64  `json:"lastReadAt"`
+	// Precio por copia de esta impresora; nil = usa el precio global.
+	CostColor *float64 `json:"costColor"`
+	CostMono  *float64 `json:"costMono"`
+}
+
+// Settings son los ajustes globales de la aplicación.
+type Settings struct {
+	Currency  string  `json:"currency"`  // símbolo, p. ej. "$"
+	CostColor float64 `json:"costColor"` // precio por copia a color
+	CostMono  float64 `json:"costMono"`  // precio por copia en blanco y negro
 }
 
 // Reading es una lectura de los contadores acumulados de una impresora.
@@ -65,6 +77,7 @@ CREATE TABLE IF NOT EXISTS readings(
   source TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_readings_printer_ts ON readings(printer_id, ts);
+CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `
 
 // Open abre (o crea) la base de datos en path. Usa ":memory:" en pruebas.
@@ -85,7 +98,38 @@ func Open(path string) (*Store, error) {
 	if path == ":memory:" {
 		db.Exec("PRAGMA foreign_keys=ON")
 	}
+	for _, c := range []string{"cost_color", "cost_mono"} {
+		if err := addColumn(db, "printers", c, "REAL"); err != nil {
+			db.Close()
+			return nil, err
+		}
+	}
 	return &Store{db}, nil
+}
+
+// addColumn agrega una columna si la tabla (de una versión anterior) no la tiene.
+func addColumn(db *sql.DB, table, col, typ string) error {
+	rows, err := db.Query("PRAGMA table_info(" + table + ")")
+	if err != nil {
+		return err
+	}
+	found := false
+	for rows.Next() {
+		var cid, notnull, pk int
+		var name, ctype string
+		var dflt any
+		if err := rows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err != nil {
+			rows.Close()
+			return err
+		}
+		found = found || name == col
+	}
+	rows.Close()
+	if found {
+		return nil
+	}
+	_, err = db.Exec("ALTER TABLE " + table + " ADD COLUMN " + col + " " + typ)
+	return err
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -123,14 +167,14 @@ func (s *Store) DeletePrinter(id int64) error {
 }
 
 const printerCols = `p.id,p.name,p.mode,p.host,p.community,p.profile,p.oid_total,p.oid_color,p.oid_mono,p.last_poll_at,p.last_error,p.created_at,
- r.total,r.color,r.mono,COALESCE(r.ts,0)`
+ r.total,r.color,r.mono,COALESCE(r.ts,0),p.cost_color,p.cost_mono`
 
 const printerFrom = ` FROM printers p LEFT JOIN readings r ON r.id=(SELECT id FROM readings WHERE printer_id=p.id ORDER BY ts DESC,id DESC LIMIT 1) `
 
 func scanPrinter(sc interface{ Scan(...any) error }) (Printer, error) {
 	var p Printer
 	err := sc.Scan(&p.ID, &p.Name, &p.Mode, &p.Host, &p.Community, &p.Profile, &p.OIDTotal, &p.OIDColor, &p.OIDMono,
-		&p.LastPollAt, &p.LastError, &p.CreatedAt, &p.LastTotal, &p.LastColor, &p.LastMono, &p.LastReadAt)
+		&p.LastPollAt, &p.LastError, &p.CreatedAt, &p.LastTotal, &p.LastColor, &p.LastMono, &p.LastReadAt, &p.CostColor, &p.CostMono)
 	return p, err
 }
 
@@ -212,6 +256,77 @@ func (s *Store) LastReadingBefore(printerID, ts int64) (*Reading, error) {
 func (s *Store) SetPollResult(id int64, errMsg string) error {
 	_, err := s.db.Exec(`UPDATE printers SET last_poll_at=?, last_error=? WHERE id=?`, time.Now().Unix(), errMsg, id)
 	return err
+}
+
+func validPrice(v *float64) error {
+	if v != nil && (*v < 0 || *v > 1e6 || *v != *v) {
+		return errors.New("el precio debe estar entre 0 y 1.000.000")
+	}
+	return nil
+}
+
+// SetPrinterCosts fija el precio por copia de una impresora (nil = usar el global).
+func (s *Store) SetPrinterCosts(id int64, color, mono *float64) error {
+	if err := validPrice(color); err != nil {
+		return err
+	}
+	if err := validPrice(mono); err != nil {
+		return err
+	}
+	r, err := s.db.Exec(`UPDATE printers SET cost_color=?, cost_mono=? WHERE id=?`, color, mono, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := r.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// Settings devuelve los ajustes globales (con valores por defecto).
+func (s *Store) Settings() (Settings, error) {
+	out := Settings{Currency: "$"}
+	rows, err := s.db.Query(`SELECT key,value FROM settings`)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return out, err
+		}
+		switch k {
+		case "currency":
+			out.Currency = v
+		case "cost_color":
+			out.CostColor, _ = strconv.ParseFloat(v, 64)
+		case "cost_mono":
+			out.CostMono, _ = strconv.ParseFloat(v, 64)
+		}
+	}
+	return out, rows.Err()
+}
+
+// SetSettings guarda los ajustes globales.
+func (s *Store) SetSettings(in Settings) error {
+	in.Currency = strings.TrimSpace(in.Currency)
+	if in.Currency == "" || len([]rune(in.Currency)) > 8 {
+		return errors.New("la moneda debe tener de 1 a 8 caracteres")
+	}
+	if err := validPrice(&in.CostColor); err != nil {
+		return err
+	}
+	if err := validPrice(&in.CostMono); err != nil {
+		return err
+	}
+	for k, v := range map[string]string{"currency": in.Currency,
+		"cost_color": strconv.FormatFloat(in.CostColor, 'f', -1, 64), "cost_mono": strconv.FormatFloat(in.CostMono, 'f', -1, 64)} {
+		if _, err := s.db.Exec(`INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, k, v); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // SetProfile cambia el perfil de contadores de una impresora.

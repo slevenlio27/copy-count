@@ -146,13 +146,23 @@ El bloque **Estadísticas** muestra, para los últimos 7, 30, 90 días o el últ
 
 Pasa el cursor sobre una barra para ver el valor exacto. Si una impresora solo informa el total, esa parte se dibuja en gris como **Sin desglose**. Los gráficos se dibujan dentro del propio programa: funcionan sin internet.
 
+### Costos
+
+En el bloque **Costos** escribe la moneda y el precio de una copia a color y de una en blanco y negro, y pulsa **Guardar precios**. Ese es el precio global.
+
+- Cada impresora puede tener su propio precio: escríbelo en la tabla (vacío = usa el global) y pulsa **Guardar** en su fila.
+- La tabla muestra, para el mes elegido, las copias y el costo de cada impresora, más el total.
+- El costo también aparece en el resumen del día y en las tarjetas de Estadísticas.
+- Las páginas «sin desglose» (impresoras que solo informan el total) se cobran al precio de blanco y negro.
+- El precio se aplica al historial completo con el valor vigente: si lo cambias, se recalculan también los meses anteriores.
+
 ## 7. Exportar a Excel
 
 1. Pulsa **Exportar a Excel** en el panel.
 2. Elige el rango de fechas.
 3. Se descarga un archivo `.xlsx`.
 
-El archivo tiene una hoja llamada **Resumen diario** con las columnas: Fecha, Impresora, Total, Color y Blanco y negro. Al final aparece la fila de totales.
+El archivo tiene una hoja llamada **Resumen diario** con las columnas: Fecha, Impresora, Total, Color, Blanco y negro y Costo. Al final aparece la fila de totales. Una segunda hoja, **Costo por mes**, tiene una fila por impresora y mes con sus copias y su costo.
 
 ## 8. Modo de prueba (sin impresora)
 
