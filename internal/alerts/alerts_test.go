@@ -1,6 +1,7 @@
 package alerts
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -81,5 +82,31 @@ func TestRuleValidationAndCleanup(t *testing.T) {
 	st.DeletePrinter(id)
 	if rs, _ := st.AlertRules(); len(rs) != 0 {
 		t.Fatalf("las reglas de una impresora borrada deben borrarse: %+v", rs)
+	}
+}
+
+func TestSupplyAlerts(t *testing.T) {
+	st, _ := store.Open(":memory:")
+	defer st.Close()
+	id, _ := st.AddPrinter(store.Printer{Name: "Láser", Mode: "manual"})
+	pc := func(v int) *int { return &v }
+	st.ReplaceSupplies(id, []store.Supply{
+		{Name: "Black Toner", Percent: pc(80), State: "level"},
+		{Name: "Cyan Toner", Percent: pc(12), State: "level"},
+		{Name: "Magenta Toner", Percent: pc(3), State: "level"},
+		{Name: "Yellow Toner", State: "unknown"},
+		{Name: "Waste Box", Waste: true, Percent: pc(92), State: "level"},
+		{Name: "Waste Box 2", Waste: true, Percent: pc(40), State: "level"},
+	})
+	as, err := Evaluate(st, time.Now())
+	if err != nil || len(as) != 3 {
+		t.Fatalf("%+v %v", as, err)
+	}
+	if as[0].Severity != "critical" || !strings.Contains(as[0].Message, "Magenta") || as[1].Severity != "warning" || as[2].Severity != "warning" {
+		t.Fatalf("%+v", as)
+	}
+	st.DeletePrinter(id)
+	if sup, _ := st.Supplies(); len(sup) != 0 {
+		t.Fatalf("al quitar la impresora se borran sus consumibles: %+v", sup)
 	}
 }

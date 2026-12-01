@@ -67,6 +67,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/settings", s.getSettings)
 	mux.HandleFunc("PUT /api/settings", s.putSettings)
 	mux.HandleFunc("PUT /api/printers/{id}/costs", s.putPrinterCosts)
+	mux.HandleFunc("GET /api/supplies", s.supplies)
 	mux.HandleFunc("GET /api/alerts", s.alerts)
 	mux.HandleFunc("GET /api/alert-rules", s.listRules)
 	mux.HandleFunc("POST /api/alert-rules", s.addRule)
@@ -358,6 +359,15 @@ func (s *Server) putPrinterCosts(w http.ResponseWriter, r *http.Request) {
 	}
 	p, _ := s.St.Printer(id)
 	ok(w, p)
+}
+
+func (s *Server) supplies(w http.ResponseWriter, r *http.Request) {
+	list, err := s.St.Supplies()
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	ok(w, list)
 }
 
 func (s *Server) alerts(w http.ResponseWriter, r *http.Request) {

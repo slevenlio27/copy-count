@@ -17,6 +17,14 @@ const OfflineAfter = 3 * time.Hour
 // WarnRatio es el porcentaje del límite desde el que se avisa «cerca del límite».
 const WarnRatio = 0.8
 
+// Umbrales de consumibles (porcentaje restante, o porcentaje lleno en los recipientes de residuos).
+const (
+	SupplyLow      = 15 // aviso: queda poco
+	SupplyCritical = 5  // crítico: casi vacío
+	WasteWarn      = 90 // aviso: recipiente de residuos casi lleno
+	WasteCritical  = 98
+)
+
 // Alert es un aviso activo.
 type Alert struct {
 	Kind      string `json:"kind"`     // "limit" o "offline"
@@ -48,6 +56,20 @@ func Evaluate(st *store.Store, now time.Time) ([]Alert, error) {
 	out := []Alert{}
 	for _, p := range printers {
 		if a, ok := offline(p, now); ok {
+			out = append(out, a)
+		}
+	}
+	sup, err := st.Supplies()
+	if err != nil {
+		return nil, err
+	}
+	names := map[int64]string{}
+	for _, p := range printers {
+		names[p.ID] = p.Name
+	}
+	for _, x := range sup {
+		if a, ok := supplyAlert(names[x.PrinterID], x); ok {
+			a.PrinterID = x.PrinterID
 			out = append(out, a)
 		}
 	}
@@ -94,6 +116,34 @@ func Evaluate(st *store.Store, now time.Time) ([]Alert, error) {
 		}
 	}
 	return append(crit, warn...), nil
+}
+
+func supplyAlert(printer string, x store.Supply) (Alert, bool) {
+	if x.Percent == nil {
+		return Alert{}, false
+	}
+	p := *x.Percent
+	a := Alert{Kind: "supply", Printer: printer, Value: int64(p)}
+	if x.Waste {
+		switch {
+		case p >= WasteCritical:
+			a.Severity, a.Message = "critical", fmt.Sprintf("%s: %s está lleno (%d %%)", printer, x.Name, p)
+		case p >= WasteWarn:
+			a.Severity, a.Message = "warning", fmt.Sprintf("%s: %s casi lleno (%d %%)", printer, x.Name, p)
+		default:
+			return Alert{}, false
+		}
+		return a, true
+	}
+	switch {
+	case p <= SupplyCritical:
+		a.Severity, a.Message = "critical", fmt.Sprintf("%s: %s casi vacío (%d %%)", printer, x.Name, p)
+	case p <= SupplyLow:
+		a.Severity, a.Message = "warning", fmt.Sprintf("%s: nivel bajo de %s (%d %%)", printer, x.Name, p)
+	default:
+		return Alert{}, false
+	}
+	return a, true
 }
 
 func offline(p store.Printer, now time.Time) (Alert, bool) {

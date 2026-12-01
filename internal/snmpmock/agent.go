@@ -15,6 +15,7 @@ type Agent struct {
 	mu        sync.Mutex
 	counters  map[string]int64 // OID (sin punto inicial) -> valor Counter32
 	strings   map[string]string
+	ints      map[string]int64  // OID -> valor INTEGER (admite negativos)
 	oids      map[string]string // OID -> valor ObjectIdentifier (p. ej. sysObjectID)
 	community string
 	// MaxVarbinds > 0: ignora (no responde) las peticiones con más OID que este
@@ -27,7 +28,7 @@ type Agent struct {
 
 // New crea un agente con la comunidad dada.
 func New(community string) *Agent {
-	return &Agent{counters: map[string]int64{}, strings: map[string]string{}, oids: map[string]string{}, community: community, done: make(chan struct{})}
+	return &Agent{counters: map[string]int64{}, strings: map[string]string{}, ints: map[string]int64{}, oids: map[string]string{}, community: community, done: make(chan struct{})}
 }
 
 func trim(oid string) string { return strings.TrimPrefix(oid, ".") }
@@ -42,7 +43,10 @@ func (a *Agent) AddCounter(oid string, d int64) {
 	a.counters[trim(oid)] += d
 	a.mu.Unlock()
 }
-func (a *Agent) SetString(oid, v string) { a.mu.Lock(); a.strings[trim(oid)] = v; a.mu.Unlock() }
+
+// SetInt fija un valor INTEGER con signo (p. ej. -2 = desconocido en Printer-MIB).
+func (a *Agent) SetInt(oid string, v int64) { a.mu.Lock(); a.ints[trim(oid)] = v; a.mu.Unlock() }
+func (a *Agent) SetString(oid, v string)    { a.mu.Lock(); a.strings[trim(oid)] = v; a.mu.Unlock() }
 
 // SetOID fija un valor de tipo ObjectIdentifier (p. ej. sysObjectID).
 func (a *Agent) SetOID(oid, v string) { a.mu.Lock(); a.oids[trim(oid)] = trim(v); a.mu.Unlock() }
@@ -243,6 +247,8 @@ func (a *Agent) handle(pkt []byte) ([]byte, error) {
 		var val []byte
 		if v, ok := a.counters[oid]; ok {
 			val = tlv(0x41, encUint(uint64(v))) // Counter32
+		} else if n, ok := a.ints[oid]; ok {
+			val = tlv(0x02, encInt(n))
 		} else if s, ok := a.strings[oid]; ok {
 			val = tlv(0x04, []byte(s))
 		} else if o, ok := a.oids[oid]; ok {

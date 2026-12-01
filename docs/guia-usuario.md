@@ -182,6 +182,15 @@ Valores típicos para el SMTP:
 
 Importante: el programa debe estar abierto. Si estaba cerrado a la hora indicada, la tarea corre al abrirlo ese mismo día (una vez por día). Si un envío falla no se reintenta ese día; el motivo aparece en *Última tarea*. La contraseña SMTP se guarda **sin cifrar** en la base de datos de tu equipo: usa una contraseña de aplicación, no la principal. La contraseña nunca se muestra de nuevo en el panel; dejar el campo vacío la conserva.
 
+### Nivel de tinta y tóner
+
+En cada impresora SNMP, la lista **Impresoras** muestra una barra por consumible (negro, cian, magenta, amarillo, caja de residuos…) con su porcentaje. Los niveles se leen junto con los contadores (cada 60 minutos o con **Leer ahora**), por el estándar Printer-MIB.
+
+- **Aviso naranja** cuando queda el 15 % o menos; **rojo** con el 5 % o menos. Una caja de residuos avisa al 90 % lleno y marca rojo al 98 %. Los avisos salen arriba del panel y en el correo diario.
+- *Queda, cantidad desconocida*: la impresora solo dice que no está vacío.
+- *No informa el nivel por SNMP*: muchas impresoras de tanque de tinta no miden la cantidad. Por ejemplo, el volcado SNMP de una **Epson L3250** muestra las cuatro botellas (Black, Cyan, Magenta, Yellow) con nivel y capacidad «desconocido» (-2), tanto en el estándar como en la MIB propia de Epson; en ese caso Copy Count no puede mostrar porcentajes ni avisar.
+- Con la impresora simulada (`copy-count mock`) ves ejemplos de todos los casos.
+
 ## 7. Exportar a Excel
 
 1. Pulsa **Exportar a Excel** en el panel.

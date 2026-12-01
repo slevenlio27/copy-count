@@ -33,7 +33,28 @@ func PollOne(st *store.Store, p store.Printer) error {
 		st.SetPollResult(p.ID, err.Error())
 		return err
 	}
+	pollSupplies(st, p)
 	return st.SetPollResult(p.ID, c.Warning) // vacío, o un aviso (no es un fallo de lectura)
+}
+
+// pollSupplies guarda el nivel de tinta o tóner. Es opcional: si la impresora no
+// informa consumibles o falla la lectura, se conserva lo último que se sabía.
+func pollSupplies(st *store.Store, p store.Printer) {
+	list, err := snmpclient.Supplies(p, 0)
+	if err != nil {
+		log.Printf("poller: %s: consumibles: %v", p.Name, err)
+		return
+	}
+	if len(list) == 0 {
+		return
+	}
+	out := make([]store.Supply, len(list))
+	for i, x := range list {
+		out[i] = store.Supply{Name: x.Name, Color: x.Color, Waste: x.Waste, Percent: x.Percent, State: x.State}
+	}
+	if err := st.ReplaceSupplies(p.ID, out); err != nil {
+		log.Printf("poller: %s: consumibles: %v", p.Name, err)
+	}
 }
 
 // PollAll lee todas las impresoras en modo SNMP.
