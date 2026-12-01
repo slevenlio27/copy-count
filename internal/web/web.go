@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/slevenlio27/copy-count/internal/alerts"
@@ -18,6 +19,7 @@ import (
 	"github.com/slevenlio27/copy-count/internal/export"
 	"github.com/slevenlio27/copy-count/internal/notify"
 	"github.com/slevenlio27/copy-count/internal/poller"
+	"github.com/slevenlio27/copy-count/internal/printlog"
 	"github.com/slevenlio27/copy-count/internal/profiles"
 	"github.com/slevenlio27/copy-count/internal/snmpclient"
 	"github.com/slevenlio27/copy-count/internal/store"
@@ -67,6 +69,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/settings", s.getSettings)
 	mux.HandleFunc("PUT /api/settings", s.putSettings)
 	mux.HandleFunc("PUT /api/printers/{id}/costs", s.putPrinterCosts)
+	mux.HandleFunc("POST /api/jobs/import", s.importJobs)
+	mux.HandleFunc("GET /api/jobs/report", s.jobReport)
+	mux.HandleFunc("GET /api/jobs/report.xlsx", s.jobReportXLSX)
+	mux.HandleFunc("GET /api/jobs/users", s.jobUsers)
+	mux.HandleFunc("PUT /api/jobs/users", s.putJobUser)
 	mux.HandleFunc("GET /api/supplies", s.supplies)
 	mux.HandleFunc("GET /api/alerts", s.alerts)
 	mux.HandleFunc("GET /api/alert-rules", s.listRules)
@@ -359,6 +366,122 @@ func (s *Server) putPrinterCosts(w http.ResponseWriter, r *http.Request) {
 	}
 	p, _ := s.St.Printer(id)
 	ok(w, p)
+}
+
+// importJobs importa un registro de impresión pegado o subido desde el panel.
+func (s *Server) importJobs(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Format, Data string }
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<20)).Decode(&in); err != nil {
+		fail(w, 400, "JSON inválido o archivo demasiado grande (máximo 16 MB)")
+		return
+	}
+	var res printlog.Result
+	var err error
+	switch in.Format {
+	case "cups":
+		res, err = printlog.ParseCUPS(strings.NewReader(in.Data))
+	case "csv":
+		res, err = printlog.ParseCSV(strings.NewReader(in.Data), s.now().Location())
+	default:
+		fail(w, 400, "formato inválido (cups o csv)")
+		return
+	}
+	if err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	n, err := s.St.AddPrintJobs(toStoreJobs(res.Jobs))
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	ok(w, map[string]int{"read": len(res.Jobs), "imported": n, "duplicates": len(res.Jobs) - n, "skipped": res.Skipped})
+}
+
+func toStoreJobs(js []printlog.Job) []store.PrintJob {
+	out := make([]store.PrintJob, len(js))
+	for i, j := range js {
+		out[i] = store.PrintJob{TS: j.TS, User: j.User, Printer: j.Printer, Pages: j.Pages, Doc: j.Doc, Ref: j.Ref, Source: j.Source}
+	}
+	return out
+}
+
+type jobReportRow struct {
+	store.JobUsage
+	Cost float64 `json:"cost"` // estimado al precio de blanco y negro
+}
+
+func (s *Server) jobRows(r *http.Request) ([]jobReportRow, string, error) {
+	from, to, err := s.parseRange(r)
+	if err != nil {
+		return nil, "", err
+	}
+	by := r.URL.Query().Get("by")
+	if by == "" {
+		by = "user"
+	}
+	us, err := s.St.JobReport(from.Unix(), to.AddDate(0, 0, 1).Unix(), by)
+	if err != nil {
+		return nil, "", err
+	}
+	set, _ := s.St.Settings()
+	out := make([]jobReportRow, len(us))
+	for i, u := range us {
+		out[i] = jobReportRow{u, summary.Money(float64(u.Pages) * set.CostMono)}
+	}
+	return out, by, nil
+}
+
+func (s *Server) jobReport(w http.ResponseWriter, r *http.Request) {
+	rows, _, err := s.jobRows(r)
+	if err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	ok(w, rows)
+}
+
+func (s *Server) jobReportXLSX(w http.ResponseWriter, r *http.Request) {
+	rows, by, err := s.jobRows(r)
+	if err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	er := make([]export.JobRow, len(rows))
+	for i, x := range rows {
+		er[i] = export.JobRow{Key: x.Key, Jobs: x.Jobs, Pages: x.Pages, Cost: x.Cost}
+	}
+	set, _ := s.St.Settings()
+	data, err := export.JobsExcel(map[string]string{"user": "Usuario", "department": "Departamento", "printer": "Impresora"}[by], er, set.Currency)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	w.Header().Set("Content-Disposition", `attachment; filename="copy-count_reporte_`+by+`.xlsx"`)
+	w.Write(data)
+}
+
+func (s *Server) jobUsers(w http.ResponseWriter, r *http.Request) {
+	us, err := s.St.JobUsers()
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	ok(w, us)
+}
+
+func (s *Server) putJobUser(w http.ResponseWriter, r *http.Request) {
+	var in store.UserDept
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&in); err != nil {
+		fail(w, 400, "JSON inválido")
+		return
+	}
+	if err := s.St.SetUserDept(in.User, in.Dept); err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	s.jobUsers(w, r)
 }
 
 func (s *Server) supplies(w http.ResponseWriter, r *http.Request) {

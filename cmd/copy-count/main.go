@@ -14,6 +14,7 @@ import (
 
 	"github.com/slevenlio27/copy-count/internal/notify"
 	"github.com/slevenlio27/copy-count/internal/poller"
+	"github.com/slevenlio27/copy-count/internal/printlog"
 	"github.com/slevenlio27/copy-count/internal/snmpclient"
 	"github.com/slevenlio27/copy-count/internal/snmpmock"
 	"github.com/slevenlio27/copy-count/internal/store"
@@ -37,12 +38,16 @@ func main() {
 		runMock(os.Args[2:])
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "import" {
+		runImport(os.Args[2:])
+		return
+	}
 	addr := flag.String("addr", "127.0.0.1:8080", "dirección donde sirve el panel")
 	dbPath := flag.String("db", defaultDB(), "archivo de la base de datos SQLite")
 	interval := flag.Duration("interval", 60*time.Minute, "cada cuánto se leen las impresoras SNMP")
 	showVersion := flag.Bool("version", false, "muestra la versión")
 	flag.Usage = func() {
-		fmt.Fprintf(flag.CommandLine.Output(), "Uso: copy-count [opciones]\n     copy-count mock [-addr 127.0.0.1:1161]   (impresora SNMP simulada para pruebas)\n\n")
+		fmt.Fprintf(flag.CommandLine.Output(), "Uso: copy-count [opciones]\n     copy-count import -format cups|csv -file RUTA   (importa un registro de impresión)\n     copy-count mock [-addr 127.0.0.1:1161]   (impresora SNMP simulada para pruebas)\n\n")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -72,6 +77,50 @@ func main() {
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)
 	}
+}
+
+// runImport importa un registro de impresión (CUPS page_log o CSV) a la base de datos.
+func runImport(args []string) {
+	fs := flag.NewFlagSet("import", flag.ExitOnError)
+	format := fs.String("format", "cups", "formato del archivo: cups o csv")
+	file := fs.String("file", "", "archivo a importar (para CUPS: /var/log/cups/page_log)")
+	dbPath := fs.String("db", defaultDB(), "archivo de la base de datos SQLite")
+	fs.Parse(args)
+	if *file == "" {
+		fmt.Fprintln(os.Stderr, "Uso: copy-count import -format cups|csv -file RUTA [-db BASE.db]")
+		os.Exit(2)
+	}
+	f, err := os.Open(*file)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer f.Close()
+	var res printlog.Result
+	switch *format {
+	case "cups":
+		res, err = printlog.ParseCUPS(f)
+	case "csv":
+		res, err = printlog.ParseCSV(f, time.Local)
+	default:
+		log.Fatalf("formato inválido %q (cups o csv)", *format)
+	}
+	if err != nil {
+		log.Fatal(err)
+	}
+	st, err := store.Open(*dbPath)
+	if err != nil {
+		log.Fatalf("no se pudo abrir la base de datos: %v", err)
+	}
+	defer st.Close()
+	jobs := make([]store.PrintJob, len(res.Jobs))
+	for i, j := range res.Jobs {
+		jobs[i] = store.PrintJob{TS: j.TS, User: j.User, Printer: j.Printer, Pages: j.Pages, Doc: j.Doc, Ref: j.Ref, Source: j.Source}
+	}
+	n, err := st.AddPrintJobs(jobs)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("Leídos %d trabajos: %d nuevos, %d ya importados, %d líneas ignoradas.\n", len(res.Jobs), n, len(res.Jobs)-n, res.Skipped)
 }
 
 // runMock levanta una impresora SNMP simulada cuyos contadores suben con el tiempo.

@@ -339,3 +339,46 @@ func TestSuppliesEndpoint(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+func TestJobImportAndReports(t *testing.T) {
+	st, _ := store.Open(":memory:")
+	defer st.Close()
+	st.SetSettings(store.Settings{Currency: "$", CostMono: 0.1})
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	h := (&Server{St: st, Now: func() time.Time { return now }}).Handler()
+	log := "HP ana 1 [05/Dec/2026:10:00:00 +0000] total 10 - h doc - -\nHP luis 2 [05/Dec/2026:11:00:00 +0000] total 5 - h doc - -\nbasura\n"
+	w := do(t, h, "POST", "/api/jobs/import", map[string]string{"format": "cups", "data": log})
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"imported":2`) || !strings.Contains(w.Body.String(), `"skipped":1`) {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	w = do(t, h, "POST", "/api/jobs/import", map[string]string{"format": "cups", "data": log})
+	if !strings.Contains(w.Body.String(), `"imported":0`) || !strings.Contains(w.Body.String(), `"duplicates":2`) {
+		t.Fatalf("reimportación: %s", w.Body)
+	}
+	if w := do(t, h, "POST", "/api/jobs/import", map[string]string{"format": "pdf", "data": ""}); w.Code != 400 {
+		t.Fatal(w.Code)
+	}
+	if w := do(t, h, "PUT", "/api/jobs/users", map[string]string{"user": "ana", "dept": "Ventas"}); w.Code != 200 {
+		t.Fatal(w.Code, w.Body)
+	}
+	do(t, h, "PUT", "/api/jobs/users", map[string]string{"user": "luis", "dept": "Ventas"})
+	var rep []struct {
+		Key   string
+		Pages int64
+		Cost  float64
+	}
+	json.Unmarshal(do(t, h, "GET", "/api/jobs/report?from=2026-12-01&to=2026-12-06&by=department", nil).Body.Bytes(), &rep)
+	if len(rep) != 1 || rep[0].Key != "Ventas" || rep[0].Pages != 15 || rep[0].Cost != 1.5 {
+		t.Fatalf("%+v", rep)
+	}
+	json.Unmarshal(do(t, h, "GET", "/api/jobs/report?from=2026-12-06&to=2026-12-06&by=user", nil).Body.Bytes(), &rep)
+	if len(rep) != 0 {
+		t.Fatalf("otro día: %+v", rep)
+	}
+	if w := do(t, h, "GET", "/api/jobs/report?by=zzz", nil); w.Code != 400 {
+		t.Fatal(w.Code)
+	}
+	if w := do(t, h, "GET", "/api/jobs/report.xlsx?from=2026-12-01&to=2026-12-06&by=user", nil); w.Code != 200 || w.Body.Len() < 1000 {
+		t.Fatal(w.Code, w.Body.Len())
+	}
+}
