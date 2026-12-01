@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 type Agent struct {
@@ -15,8 +16,12 @@ type Agent struct {
 	counters  map[string]int64 // OID (sin punto inicial) -> valor Counter32
 	strings   map[string]string
 	community string
-	conn      net.PacketConn
-	done      chan struct{}
+	// MaxVarbinds > 0: ignora (no responde) las peticiones con más OID que este
+	// límite, como hacen algunos agentes de impresora. Delay retrasa cada respuesta.
+	MaxVarbinds int
+	Delay       time.Duration
+	conn        net.PacketConn
+	done        chan struct{}
 }
 
 // New crea un agente con la comunidad dada.
@@ -204,6 +209,19 @@ func (a *Agent) handle(pkt []byte) ([]byte, error) {
 		return nil, err
 	}
 	var out []byte
+	if a.MaxVarbinds > 0 {
+		n, rest := 0, vbl
+		for len(rest) > 0 {
+			_, _, rest, _ = readTLV(rest)
+			n++
+		}
+		if n > a.MaxVarbinds {
+			return nil, errors.New("demasiados OID")
+		}
+	}
+	if a.Delay > 0 {
+		time.Sleep(a.Delay)
+	}
 	a.mu.Lock()
 	for len(vbl) > 0 {
 		var vb []byte

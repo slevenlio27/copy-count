@@ -2,7 +2,7 @@
 
 Esta página lista los modelos que alguien ha probado con Copy Count y qué tan bien funcionan. Es una lista colaborativa: si tienes una impresora, **tu prueba es valiosa aunque sea solo para el perfil estándar**.
 
-> Copy Count no incluye OID de fabricantes verificados todavía. Los OID de color y blanco y negro dependen del modelo, así que cada entrada de esta lista debe venir de una prueba real.
+> Copy Count incluye un perfil verificado para Epson L-series/EcoTank (probado en una L3250). Los OID de color y blanco y negro dependen del modelo, así que cada entrada de esta lista debe venir de una prueba real.
 
 ## Niveles de verificación
 
@@ -16,9 +16,10 @@ Esta página lista los modelos que alguien ha probado con Copy Count y qué tan 
 
 | Fabricante | Modelo | Versión de firmware | SNMP | Nivel | OID total | OID color | OID B/N | Quién lo probó | Notas |
 |---|---|---|---|---|---|---|---|---|---|
+| Epson | L3250 (L-series / EcoTank) | — | v2c | Probada: color y B/N (lectura verificada; falta confirmar subida con impresiones nuevas) | `1.3.6.1.2.1.43.10.2.1.4.1.1` | `1.3.6.1.4.1.1248.1.2.2.27.1.1.3.1.1` | `1.3.6.1.4.1.1248.1.2.2.27.1.1.4.1.1` | @slevenlio27 | Perfil integrado **Epson L-series / EcoTank**. Lecturas: total 907 = 370 color + 537 B/N; el B/N coincide con la hoja de uso. Otros modelos L-series probablemente usan los mismos OID: confírmalo. |
 | _Ejemplo_ | _Modelo X_ | _1.2.3_ | v2c | Probada: total | `1.3.6.1.2.1.43.10.2.1.4.1.1` | — | — | _@tu-usuario_ | Ejemplo, bórralo al añadir la primera entrada real. |
 
-_Todavía no hay entradas verificadas. Si tu modelo funciona, agrega una fila con un pull request o abre un issue con la plantilla "Compatibilidad de impresora"._
+_Si tu modelo funciona, agrega una fila con un pull request o abre un issue con la plantilla "Compatibilidad de impresora"._
 
 ## Cómo verificar una impresora
 
@@ -53,3 +54,7 @@ No incluyas datos privados en la prueba: la IP de la impresora, nombres de red o
 - Si no pudiste imprimir en color o B/N para comprobarlo, márcala como **Reportada** o no la agregues.
 - Si el OID responde con valores que no cambian al imprimir, no lo registres como verificado.
 - Si el modelo no tiene SNMP, indícalo: la captura manual sigue siendo una opción válida.
+
+## Epson: "sin respuesta" aunque `snmpget` funcione
+
+Algunas Epson tardan varios segundos en contestar o ignoran las peticiones con varios OID. Copy Count pide cada OID por separado, espera 5 s por intento (2 reintentos) y prueba SNMP v1 si v2c no responde. Si aun así falla, comprueba que SNMP esté activo en la impresora y que la IP sea la correcta.
