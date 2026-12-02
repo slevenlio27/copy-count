@@ -100,7 +100,7 @@ func (s *Server) guard(next http.Handler) http.Handler {
 			fail(w, 401, "inicia sesión")
 			return
 		}
-		if u.Role != "admin" && (r.Method != http.MethodGet || strings.HasPrefix(p, "/api/users") || p == "/api/notifications") {
+		if u.Role != "admin" && (r.Method != http.MethodGet || strings.HasPrefix(p, "/api/users") || p == "/api/notifications" || p == "/api/backup") {
 			fail(w, 403, "tu cuenta es de solo consulta")
 			return
 		}

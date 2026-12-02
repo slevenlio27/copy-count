@@ -32,6 +32,19 @@ func main() {
 		runImport(os.Args[2:])
 		return
 	}
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "backup":
+			runBackup(os.Args[2:])
+			return
+		case "restore":
+			runRestore(os.Args[2:])
+			return
+		case "verify":
+			runVerify(os.Args[2:])
+			return
+		}
+	}
 	if len(os.Args) > 1 && os.Args[1] == "profile" {
 		runProfile(os.Args[2:])
 		return
@@ -41,7 +54,7 @@ func main() {
 	interval := flag.Duration("interval", 60*time.Minute, "cada cuánto se leen las impresoras SNMP")
 	showVersion := flag.Bool("version", false, "muestra la versión")
 	flag.Usage = func() {
-		fmt.Fprintf(flag.CommandLine.Output(), "Uso: copy-count [opciones]\n     copy-count import -format cups|csv -file RUTA   (importa un registro de impresión)\n     copy-count profile -walk ARCHIVO [-color N -mono N]   (genera un perfil de impresora desde un snmpwalk)\n     copy-count profile -check profiles.json   (valida un archivo de perfiles)\n     copy-count mock [-addr 127.0.0.1:1161]   (impresora SNMP simulada para pruebas)\n\n")
+		fmt.Fprintf(flag.CommandLine.Output(), "Uso: copy-count [opciones]\n     copy-count import -format cups|csv -file RUTA   (importa un registro de impresión)\n     copy-count backup [-out ARCHIVO.db]   (copia de seguridad de la base de datos)\n     copy-count verify ARCHIVO.db   (comprueba que una copia esté íntegra)\n     copy-count restore -file ARCHIVO.db   (restaura una copia; cierra antes Copy Count)\n     copy-count profile -walk ARCHIVO [-color N -mono N]   (genera un perfil de impresora desde un snmpwalk)\n     copy-count profile -check profiles.json   (valida un archivo de perfiles)\n     copy-count mock [-addr 127.0.0.1:1161]   (impresora SNMP simulada para pruebas)\n\n")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -189,4 +202,62 @@ func runProfile(args []string) {
 		fmt.Fprintln(os.Stderr, "Aviso:", w)
 	}
 	fmt.Println(s.JSON())
+}
+
+func runBackup(args []string) {
+	fs := flag.NewFlagSet("backup", flag.ExitOnError)
+	dbPath := fs.String("db", defaultDB(), "archivo de la base de datos SQLite")
+	out := fs.String("out", "", "archivo de destino (por omisión copy-count-AAAA-MM-DD.db en la carpeta actual)")
+	fs.Parse(args)
+	if _, err := os.Stat(*dbPath); err != nil {
+		log.Fatalf("no existe la base de datos %s", *dbPath)
+	}
+	if *out == "" {
+		*out = "copy-count-" + time.Now().Format("2006-01-02") + ".db"
+	}
+	st, err := store.Open(*dbPath)
+	if err != nil {
+		log.Fatalf("no se pudo abrir la base de datos: %v", err)
+	}
+	defer st.Close()
+	if err := st.Backup(*out); err != nil {
+		log.Fatal(err)
+	}
+	info, err := store.Verify(*out)
+	if err != nil {
+		os.Remove(*out)
+		log.Fatalf("la copia salió dañada y se descartó: %v", err)
+	}
+	fmt.Printf("Copia guardada en %s (%d impresoras, %d lecturas, %d cuentas). Integridad verificada.\n", *out, info.Printers, info.Readings, info.Users)
+}
+
+func runVerify(args []string) {
+	if len(args) != 1 {
+		fmt.Fprintln(os.Stderr, "Uso: copy-count verify ARCHIVO.db")
+		os.Exit(2)
+	}
+	info, err := store.Verify(args[0])
+	if err != nil {
+		log.Fatalf("copia no válida: %v", err)
+	}
+	fmt.Printf("OK: %d impresoras, %d lecturas, %d cuentas.\n", info.Printers, info.Readings, info.Users)
+}
+
+func runRestore(args []string) {
+	fs := flag.NewFlagSet("restore", flag.ExitOnError)
+	dbPath := fs.String("db", defaultDB(), "archivo de la base de datos SQLite")
+	file := fs.String("file", "", "copia de seguridad a restaurar")
+	fs.Parse(args)
+	if *file == "" {
+		fmt.Fprintln(os.Stderr, "Uso: copy-count restore -file ARCHIVO.db [-db BASE.db]   (cierra Copy Count antes)")
+		os.Exit(2)
+	}
+	prev, err := store.Restore(*dbPath, *file, time.Now())
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("Base restaurada en %s.\n", *dbPath)
+	if prev != "" {
+		fmt.Printf("La base anterior se guardó en %s.\n", prev)
+	}
 }

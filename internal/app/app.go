@@ -37,6 +37,11 @@ func DefaultDB() string {
 
 // Run abre la base de datos y sirve el panel hasta que ctx termine.
 func Run(ctx context.Context, o Options) error {
+	if ok, prev, err := store.ApplyPendingRestore(o.DB, time.Now()); err != nil {
+		log.Printf("restauración pendiente descartada: %v", err)
+	} else if ok {
+		log.Printf("Copia de seguridad restaurada. La base anterior se guardó en %s", prev)
+	}
 	st, err := store.Open(o.DB)
 	if err != nil {
 		return err
@@ -46,7 +51,7 @@ func Run(ctx context.Context, o Options) error {
 	go poller.Run(ctx, st, o.Interval)
 	go (&notify.Scheduler{St: st, Send: notify.SMTP}).Run(ctx)
 
-	srv := &http.Server{Addr: o.Addr, Handler: (&web.Server{St: st, Auth: true, Loopback: IsLoopback(o.Addr)}).Handler(), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: o.Addr, Handler: (&web.Server{St: st, Auth: true, DBPath: o.DB, Loopback: IsLoopback(o.Addr)}).Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
 		sc, c := context.WithTimeout(context.Background(), 3*time.Second)
