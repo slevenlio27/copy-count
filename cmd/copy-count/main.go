@@ -8,10 +8,12 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"strings"
 	"time"
 
 	"github.com/slevenlio27/copy-count/internal/app"
 	"github.com/slevenlio27/copy-count/internal/printlog"
+	"github.com/slevenlio27/copy-count/internal/profiles"
 	"github.com/slevenlio27/copy-count/internal/snmpclient"
 	"github.com/slevenlio27/copy-count/internal/snmpmock"
 	"github.com/slevenlio27/copy-count/internal/store"
@@ -30,12 +32,16 @@ func main() {
 		runImport(os.Args[2:])
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "profile" {
+		runProfile(os.Args[2:])
+		return
+	}
 	addr := flag.String("addr", "127.0.0.1:8080", "dirección donde sirve el panel")
 	dbPath := flag.String("db", defaultDB(), "archivo de la base de datos SQLite")
 	interval := flag.Duration("interval", 60*time.Minute, "cada cuánto se leen las impresoras SNMP")
 	showVersion := flag.Bool("version", false, "muestra la versión")
 	flag.Usage = func() {
-		fmt.Fprintf(flag.CommandLine.Output(), "Uso: copy-count [opciones]\n     copy-count import -format cups|csv -file RUTA   (importa un registro de impresión)\n     copy-count mock [-addr 127.0.0.1:1161]   (impresora SNMP simulada para pruebas)\n\n")
+		fmt.Fprintf(flag.CommandLine.Output(), "Uso: copy-count [opciones]\n     copy-count import -format cups|csv -file RUTA   (importa un registro de impresión)\n     copy-count profile -walk ARCHIVO [-color N -mono N]   (genera un perfil de impresora desde un snmpwalk)\n     copy-count profile -check profiles.json   (valida un archivo de perfiles)\n     copy-count mock [-addr 127.0.0.1:1161]   (impresora SNMP simulada para pruebas)\n\n")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -130,4 +136,57 @@ func runMock(args []string) {
 		a.AddCounter(snmpclient.OIDMarkerLifeCount, 1)
 		a.AddCounter(oidMono, 1)
 	}
+}
+
+// runProfile genera un perfil comunitario desde un snmpwalk o valida un profiles.json.
+func runProfile(args []string) {
+	fs := flag.NewFlagSet("profile", flag.ExitOnError)
+	walk := fs.String("walk", "", "archivo con la salida de snmpwalk -On")
+	check := fs.String("check", "", "valida un archivo JSON de perfiles")
+	color := fs.Int64("color", -1, "contador de color que muestra la hoja de uso de la impresora")
+	mono := fs.Int64("mono", -1, "contador de blanco y negro que muestra la hoja de uso")
+	id := fs.String("id", "", "id del perfil (opcional)")
+	fs.Parse(args)
+	if *check != "" {
+		b, err := os.ReadFile(*check)
+		if err != nil {
+			log.Fatal(err)
+		}
+		ps, err := profiles.Parse(b)
+		if err != nil {
+			log.Fatalf("inválido: %v", err)
+		}
+		fmt.Printf("OK: %d perfiles válidos.\n", len(ps))
+		return
+	}
+	if *walk == "" {
+		fmt.Fprintln(os.Stderr, "Uso: copy-count profile -walk ARCHIVO [-color N -mono N] [-id ID]\n     copy-count profile -check profiles.json")
+		os.Exit(2)
+	}
+	b, err := os.ReadFile(*walk)
+	if err != nil {
+		log.Fatal(err)
+	}
+	entries, err := profiles.ParseWalk(strings.NewReader(string(b)))
+	if err != nil {
+		log.Fatal(err)
+	}
+	h := profiles.ParseHints(string(b))
+	if *color >= 0 {
+		h.Color = color
+	}
+	if *mono >= 0 {
+		h.Mono = mono
+	}
+	if *id != "" {
+		h.ID = *id
+	}
+	s, err := profiles.Suggest(entries, h)
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, w := range s.Warnings {
+		fmt.Fprintln(os.Stderr, "Aviso:", w)
+	}
+	fmt.Println(s.JSON())
 }

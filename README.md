@@ -12,6 +12,7 @@ Cuenta cuántas copias imprimen tus impresoras, a color y en blanco y negro. Pen
 - Resumen diario por correo (SMTP configurable) y exportes programados a Excel en una carpeta
 - Nivel de tinta/tóner por SNMP (Printer-MIB) con aviso de nivel bajo y de caja de residuos casi llena
 - Reportes por usuario, departamento e impresora a partir del registro de impresión (CUPS page_log o CSV de Windows)
+- Generador de perfiles: `copy-count profile -walk volcado.txt` o desde el panel crea el perfil de tu impresora desde un snmpwalk para compartirlo
 - Variante con icono en la bandeja del sistema (`copy-count-tray`, Windows y Linux) con acceso directo al panel
 - Acceso con usuario y contraseña (Argon2id, sesiones seguras, roles administrador y solo consulta); en uso local se puede seguir sin contraseña
 - Exportación a Excel (.xlsx) por rango de fechas
@@ -65,6 +66,7 @@ Agradecemos ayuda con código, documentación y, sobre todo, con la **compatibil
 - [Guía de usuario](docs/guia-usuario.md)
 - [Cómo conectar tu impresora](docs/impresoras.md)
 - [Compatibilidad de impresoras](docs/compatibilidad.md)
+- [Perfiles de la comunidad (generar y compartir)](docs/perfiles-comunitarios.md)
 - [Contribuir](CONTRIBUTING.md)
 
 ## English

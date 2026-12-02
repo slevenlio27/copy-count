@@ -9,6 +9,7 @@ import (
 	"github.com/slevenlio27/copy-count/internal/summary"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -380,5 +381,22 @@ func TestJobImportAndReports(t *testing.T) {
 	}
 	if w := do(t, h, "GET", "/api/jobs/report.xlsx?from=2026-12-01&to=2026-12-06&by=user", nil); w.Code != 200 || w.Body.Len() < 1000 {
 		t.Fatal(w.Code, w.Body.Len())
+	}
+}
+
+func TestSuggestProfileAPI(t *testing.T) {
+	st, _ := store.Open(":memory:")
+	defer st.Close()
+	h := (&Server{St: st}).Handler()
+	walk, err := os.ReadFile("../profiles/testdata/epson.walk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := do(t, h, "POST", "/api/profiles/suggest", map[string]any{"walk": string(walk)})
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "1.3.6.1.4.1.1248.1.2.2.27.1.1.3.1.1") || !strings.Contains(w.Body.String(), `\"verified\": true`) {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if w := do(t, h, "POST", "/api/profiles/suggest", map[string]any{"walk": "hola"}); w.Code != 400 {
+		t.Fatal(w.Code)
 	}
 }

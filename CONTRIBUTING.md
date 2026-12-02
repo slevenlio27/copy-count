@@ -87,4 +87,6 @@ Al contribuir, aceptas que tu aporte se publique bajo la [licencia MIT](LICENSE)
 
 ## Añadir o corregir un perfil de impresora
 
+La forma más fácil es generarlo: `copy-count profile -walk volcado.txt -color N -mono N` (guía en [docs/perfiles-comunitarios.md](docs/perfiles-comunitarios.md)); CI valida `profiles.json` con `copy-count profile -check`.
+
 Los perfiles están en `internal/profiles/profiles.json` (un objeto por familia). Campos: `id`, `name`, `vendor`, `enterprise` (número de empresa de `sysObjectID`, `1.3.6.1.4.1.N`), `match` (expresiones regulares opcionales sobre el modelo para separar familias del mismo fabricante), `oidTotal` (opcional; por defecto `prtMarkerLifeCount`), `oidColor`, `oidMono`, `verified` y `notes`. Marca `verified: true` solo tras la prueba descrita en `docs/compatibilidad.md`, y añade un caso a `internal/profiles/profiles_test.go`. Para probar sin impresora usa `snmpmock` (ver `internal/snmpclient/detect_test.go`).
