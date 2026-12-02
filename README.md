@@ -15,6 +15,7 @@ Cuenta cuántas copias imprimen tus impresoras, a color y en blanco y negro. Pen
 - Generador de perfiles: `copy-count profile -walk volcado.txt` o desde el panel crea el perfil de tu impresora desde un snmpwalk para compartirlo
 - Copias de seguridad: botón en el panel y comandos `backup`, `verify` y `restore` con comprobación de integridad; copia automática antes de actualizar la base
 - Variante con icono en la bandeja del sistema (`copy-count-tray`, Windows y Linux) con acceso directo al panel
+- Panel en español, inglés, portugués y francés (detecta el idioma del navegador; selector en el panel); estructura lista para más idiomas
 - Acceso con usuario y contraseña (Argon2id, sesiones seguras, roles administrador y solo consulta); en uso local se puede seguir sin contraseña
 - Exportación a Excel (.xlsx) por rango de fechas
 - Un solo ejecutable para Windows, macOS y Linux; datos en un archivo SQLite local
@@ -84,8 +85,9 @@ Copy Count is a small open source tool that tracks how many pages your printers 
 - It reports pages printed per user, department and printer by importing print logs (CUPS `page_log`, or a CSV such as a Windows event-log export; `copy-count import` for cron).
 - It backs up and restores the database (panel button and `backup`/`verify`/`restore` commands, integrity-checked), and copies the file automatically before a schema upgrade.
 - It ships an optional `copy-count-tray` binary (Windows and Linux; macOS would need CGO) with a system tray icon that opens the dashboard.
+- The dashboard is available in Spanish, English, Portuguese and French (browser language detection, in-page selector); more languages are just a JSON file.
 - It asks for an administrator account on first run (Argon2id hashes, HttpOnly/SameSite sessions, login lockout, admin and read-only roles); local-only use can opt out of the password.
-- It shows a daily summary in a local web dashboard (the UI is in Spanish for now) and exports to Excel.
+- It shows a daily summary in a local web dashboard and exports to Excel.
 - It is a single Go binary with SQLite storage, licensed under MIT.
 
 **Install:** download the binary for your system from [Releases](https://github.com/slevenlio27/copy-count/releases) and run `copy-count`, then open http://127.0.0.1:8080. To build from source, install Go 1.24+ and run `make build`.
@@ -96,7 +98,7 @@ Copy Count is a small open source tool that tracks how many pages your printers 
 
 **Contributing:** see [CONTRIBUTING.md](CONTRIBUTING.md). Verified OIDs for printer models are especially welcome; see [docs/compatibilidad.md](docs/compatibilidad.md).
 
-Full documentation is in Spanish. Translations are welcome.
+Full documentation is in Spanish; the dashboard itself is translated (see [CONTRIBUTING.md](CONTRIBUTING.md#traducciones) to add a language).
 
 ## Licencia
 
