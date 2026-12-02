@@ -28,8 +28,28 @@ builds:
     flags: [-trimpath]
     ldflags: ["-s -w -H=windowsgui -X main.version={{.Version}}"]
 
+  # Variante con icono en la bandeja del sistema (solo Linux y Windows: en macOS
+  # el icono exige CGO y no se puede compilar de forma cruzada).
+  - id: copy-count-tray
+    main: ./cmd/copy-count-tray
+    binary: copy-count-tray
+    env: [CGO_ENABLED=0]
+    goos: [linux]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: ["-s -w -X main.version={{.Version}}"]
+  - id: copy-count-tray-windows
+    main: ./cmd/copy-count-tray
+    binary: copy-count-tray
+    env: [CGO_ENABLED=0]
+    goos: [windows]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: ["-s -w -H=windowsgui -X main.version={{.Version}}"]
+
 archives:
   - id: default
+    ids: [copy-count, copy-count-windows]
     formats: [tar.gz]
     format_overrides:
       - { goos: windows, formats: [zip] }
@@ -41,6 +61,16 @@ archives:
         dst: extras/systemd/copy-count.service
       - src: packaging/macos/com.copycount.plist
         dst: extras/launchd/com.copycount.plist
+  # La variante con icono de bandeja va en su propio archivo (Linux y Windows).
+  - id: tray
+    ids: [copy-count-tray, copy-count-tray-windows]
+    formats: [tar.gz]
+    format_overrides:
+      - { goos: windows, formats: [zip] }
+    name_template: "copy-count-tray_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
 
 nfpms:
   - id: linux-packages

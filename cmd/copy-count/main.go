@@ -6,32 +6,20 @@ import (
 	"flag"
 	"fmt"
 	"log"
-	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"time"
 
-	"github.com/slevenlio27/copy-count/internal/notify"
-	"github.com/slevenlio27/copy-count/internal/poller"
+	"github.com/slevenlio27/copy-count/internal/app"
 	"github.com/slevenlio27/copy-count/internal/printlog"
 	"github.com/slevenlio27/copy-count/internal/snmpclient"
 	"github.com/slevenlio27/copy-count/internal/snmpmock"
 	"github.com/slevenlio27/copy-count/internal/store"
-	"github.com/slevenlio27/copy-count/internal/web"
 )
 
 var version = "dev"
 
-func defaultDB() string {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return "copy-count.db"
-	}
-	dir = filepath.Join(dir, "copy-count")
-	os.MkdirAll(dir, 0o755)
-	return filepath.Join(dir, "copy-count.db")
-}
+func defaultDB() string { return app.DefaultDB() }
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "mock" {
@@ -55,26 +43,9 @@ func main() {
 		fmt.Println("copy-count", version)
 		return
 	}
-	st, err := store.Open(*dbPath)
-	if err != nil {
-		log.Fatalf("no se pudo abrir la base de datos: %v", err)
-	}
-	defer st.Close()
-
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	go poller.Run(ctx, st, *interval)
-	go (&notify.Scheduler{St: st, Send: notify.SMTP}).Run(ctx)
-
-	srv := &http.Server{Addr: *addr, Handler: (&web.Server{St: st}).Handler(), ReadHeaderTimeout: 10 * time.Second}
-	go func() {
-		<-ctx.Done()
-		sc, c := context.WithTimeout(context.Background(), 3*time.Second)
-		defer c()
-		srv.Shutdown(sc)
-	}()
-	log.Printf("Copy Count %s — panel en http://%s  (base de datos: %s)", version, *addr, *dbPath)
-	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+	if err := app.Run(ctx, app.Options{Addr: *addr, DB: *dbPath, Interval: *interval, Version: version}); err != nil {
 		log.Fatal(err)
 	}
 }
