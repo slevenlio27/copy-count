@@ -259,6 +259,8 @@ Comandos:
 
 | Comando | Descripción |
 |---|---|
+| `copy-count backup`, `verify`, `restore` | Copias de seguridad (ver [Dónde están mis datos](#10-dónde-están-mis-datos)). |
+| `copy-count profile` | Genera o valida perfiles de impresora ([guía](perfiles-comunitarios.md)). |
 | `copy-count mock` | Impresora SNMP simulada para pruebas (ver [modo de prueba](#8-modo-de-prueba-sin-impresora)). Acepta `-addr`, por defecto `127.0.0.1:1161`. |
 
 ### Acceso con contraseña
@@ -287,7 +289,15 @@ Todos los datos (impresoras, lecturas y resúmenes) están en un único archivo 
 - macOS: `~/Library/Application Support/copy-count/copy-count.db`
 - Linux: `~/.config/copy-count/copy-count.db`
 
-Para hacer una copia de seguridad, cierra el programa y copia ese archivo. Para usar otra ubicación, usa la opción `-db`.
+Para usar otra ubicación, usa la opción `-db`.
+
+### Copias de seguridad y restauración
+
+- **Desde el panel** (administradores): bloque *Copias de seguridad* → **Descargar copia de seguridad**. Es un archivo `.db` consistente aunque el programa esté funcionando. Incluye las cuentas del panel (con hash), así que guárdalo en un lugar seguro.
+- **Desde la terminal**: `copy-count backup [-out copia.db]` hace la copia y comprueba su integridad; `copy-count verify copia.db` revisa una copia (integridad de SQLite y que sea de Copy Count).
+- **Restaurar desde el panel**: *Restaurar una copia* → elige el archivo. Se valida (si está dañado o no es de Copy Count se rechaza) y queda pendiente; al **reiniciar Copy Count** se aplica. La base anterior se conserva como `copy-count.db.antes-de-restaurar-AAAAMMDD-HHMMSS.bak`.
+- **Restaurar desde la terminal** (con Copy Count cerrado): `copy-count restore -file copia.db`.
+- **Copia automática al actualizar**: si abres una base creada por una versión anterior con una estructura distinta, Copy Count guarda antes una copia `copy-count.db.antes-de-actualizar-vN.bak` junto a la base. Si algo sale mal, restáurala con `copy-count restore`. Puedes borrar esas copias cuando todo funcione.
 
 ## 11. Problemas frecuentes
 

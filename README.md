@@ -13,6 +13,7 @@ Cuenta cuántas copias imprimen tus impresoras, a color y en blanco y negro. Pen
 - Nivel de tinta/tóner por SNMP (Printer-MIB) con aviso de nivel bajo y de caja de residuos casi llena
 - Reportes por usuario, departamento e impresora a partir del registro de impresión (CUPS page_log o CSV de Windows)
 - Generador de perfiles: `copy-count profile -walk volcado.txt` o desde el panel crea el perfil de tu impresora desde un snmpwalk para compartirlo
+- Copias de seguridad: botón en el panel y comandos `backup`, `verify` y `restore` con comprobación de integridad; copia automática antes de actualizar la base
 - Variante con icono en la bandeja del sistema (`copy-count-tray`, Windows y Linux) con acceso directo al panel
 - Acceso con usuario y contraseña (Argon2id, sesiones seguras, roles administrador y solo consulta); en uso local se puede seguir sin contraseña
 - Exportación a Excel (.xlsx) por rango de fechas
@@ -81,6 +82,7 @@ Copy Count is a small open source tool that tracks how many pages your printers 
 - It can email a daily summary (configurable SMTP, optional Excel attachment) and save scheduled Excel exports to a folder.
 - It reads ink/toner levels over SNMP (Printer-MIB `prtMarkerSupplies`) and warns when they are low or a waste container is nearly full.
 - It reports pages printed per user, department and printer by importing print logs (CUPS `page_log`, or a CSV such as a Windows event-log export; `copy-count import` for cron).
+- It backs up and restores the database (panel button and `backup`/`verify`/`restore` commands, integrity-checked), and copies the file automatically before a schema upgrade.
 - It ships an optional `copy-count-tray` binary (Windows and Linux; macOS would need CGO) with a system tray icon that opens the dashboard.
 - It asks for an administrator account on first run (Argon2id hashes, HttpOnly/SameSite sessions, login lockout, admin and read-only roles); local-only use can opt out of the password.
 - It shows a daily summary in a local web dashboard (the UI is in Spanish for now) and exports to Excel.

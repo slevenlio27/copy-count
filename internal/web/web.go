@@ -48,6 +48,8 @@ type Server struct {
 	// Loopback: el panel solo escucha en este equipo. Permite trabajar sin
 	// contraseña (si se elige) y activa la defensa contra DNS rebinding.
 	Loopback bool
+	// DBPath es el archivo de la base de datos; permite dejar restauraciones pendientes.
+	DBPath string
 
 	limOnce sync.Once
 	limiter *auth.Limiter
@@ -103,6 +105,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/notifications", s.getNotify)
 	mux.HandleFunc("PUT /api/notifications", s.putNotify)
 	mux.HandleFunc("POST /api/notifications/send-now", s.sendNow)
+	mux.HandleFunc("GET /api/backup", s.downloadBackup)
+	mux.HandleFunc("POST /api/restore", s.uploadRestore)
+	mux.HandleFunc("DELETE /api/restore", s.cancelRestore)
 	mux.HandleFunc("GET /api/stats", s.stats)
 	mux.HandleFunc("GET /api/export.xlsx", s.exportXLSX)
 	if !s.Auth {

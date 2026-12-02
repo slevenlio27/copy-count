@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -398,5 +399,43 @@ func TestSuggestProfileAPI(t *testing.T) {
 	}
 	if w := do(t, h, "POST", "/api/profiles/suggest", map[string]any{"walk": "hola"}); w.Code != 400 {
 		t.Fatal(w.Code)
+	}
+}
+
+func TestBackupAndRestoreAPI(t *testing.T) {
+	dir := t.TempDir()
+	dbp := filepath.Join(dir, "x.db")
+	st, err := store.Open(dbp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	h := (&Server{St: st, DBPath: dbp}).Handler()
+	w := do(t, h, "GET", "/api/backup", nil)
+	if w.Code != 200 || !strings.HasPrefix(w.Body.String(), "SQLite format 3") {
+		t.Fatalf("%d", w.Code)
+	}
+	req := httptest.NewRequest("POST", "/api/restore", bytes.NewReader(w.Body.Bytes()))
+	req.Header.Set("X-Requested-With", "copy-count")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"pending":true`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if _, err := os.Stat(store.PendingRestorePath(dbp)); err != nil {
+		t.Fatal("debe quedar pendiente")
+	}
+	req = httptest.NewRequest("POST", "/api/restore", strings.NewReader("no soy sqlite"))
+	req.Header.Set("X-Requested-With", "copy-count")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != 400 {
+		t.Fatalf("archivo inválido: %d", rec.Code)
+	}
+	if w := do(t, h, "DELETE", "/api/restore", nil); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	if _, err := os.Stat(store.PendingRestorePath(dbp)); err == nil {
+		t.Fatal("debe cancelarse")
 	}
 }
