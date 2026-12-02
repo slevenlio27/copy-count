@@ -9,6 +9,7 @@ jobs:
         with: { go-version-file: go.mod }
       - run: go vet ./...
       - run: make test
+      - run: go run ./cmd/copy-count profile -check internal/profiles/profiles.json
       - run: make cross
       - run: make tray
 

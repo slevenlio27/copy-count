@@ -14,17 +14,18 @@ import (
 // Profile describe cómo leer los contadores de una familia de impresoras.
 // Si OIDTotal está vacío se usa el estándar (prtMarkerLifeCount).
 type Profile struct {
-	ID         string   `json:"id"`
-	Name       string   `json:"name"`
-	Vendor     string   `json:"vendor"`
-	Enterprise int      `json:"enterprise,omitempty"` // número de empresa en sysObjectID (1.3.6.1.4.1.N)
-	Aliases    []string `json:"aliases,omitempty"`    // expresiones para reconocer la marca por texto si sysObjectID no sirve
-	Match      []string `json:"match,omitempty"`      // expresiones sobre sysDescr/modelo; vacío = todo el fabricante
-	OIDTotal   string   `json:"oidTotal,omitempty"`
-	OIDColor   string   `json:"oidColor,omitempty"`
-	OIDMono    string   `json:"oidMono,omitempty"`
-	Verified   bool     `json:"verified"`
-	Notes      string   `json:"notes,omitempty"`
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Vendor      string   `json:"vendor"`
+	Enterprise  int      `json:"enterprise,omitempty"` // número de empresa en sysObjectID (1.3.6.1.4.1.N)
+	Aliases     []string `json:"aliases,omitempty"`    // expresiones para reconocer la marca por texto si sysObjectID no sirve
+	Match       []string `json:"match,omitempty"`      // expresiones sobre sysDescr/modelo; vacío = todo el fabricante
+	OIDTotal    string   `json:"oidTotal,omitempty"`
+	OIDColor    string   `json:"oidColor,omitempty"`
+	OIDMono     string   `json:"oidMono,omitempty"`
+	Verified    bool     `json:"verified"`
+	Notes       string   `json:"notes,omitempty"`
+	Contributor string   `json:"contributor,omitempty"` // quién verificó el perfil (usuario de GitHub, opcional)
 
 	res, aliasRes []*regexp.Regexp
 }
@@ -61,6 +62,9 @@ func Parse(b []byte) ([]Profile, error) {
 			return nil, fmt.Errorf("id repetido %q", p.ID)
 		}
 		seen[p.ID] = true
+		if err := p.validate(); err != nil {
+			return nil, err
+		}
 		for _, a := range p.Aliases {
 			re, err := regexp.Compile(a)
 			if err != nil {
@@ -173,4 +177,37 @@ func Check(total, color, mono *int64) bool {
 		tol = 2
 	}
 	return diff <= tol
+}
+
+var (
+	idRe  = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+	oidRe = regexp.MustCompile(`^\.?[0-9]+(\.[0-9]+){5,}$`)
+)
+
+// validate aplica las reglas que debe cumplir todo perfil, incluidos los de la comunidad.
+func (p Profile) validate() error {
+	if !idRe.MatchString(p.ID) {
+		return fmt.Errorf("perfil %q: el id debe ser minúsculas, números y guiones", p.ID)
+	}
+	for name, o := range map[string]string{"oidTotal": p.OIDTotal, "oidColor": p.OIDColor, "oidMono": p.OIDMono} {
+		if o != "" && !oidRe.MatchString(o) {
+			return fmt.Errorf("perfil %s: %s no es un OID numérico válido (%q)", p.ID, name, o)
+		}
+	}
+	if (p.OIDColor == "") != (p.OIDMono == "") {
+		return fmt.Errorf("perfil %s: oidColor y oidMono deben ir juntos", p.ID)
+	}
+	if p.OIDColor != "" && (p.OIDColor == p.OIDMono || p.OIDColor == p.OIDTotal || p.OIDMono == p.OIDTotal) {
+		return fmt.Errorf("perfil %s: los OID de total, color y B/N deben ser distintos", p.ID)
+	}
+	if p.Verified && p.ID != "generic" && p.OIDColor == "" && p.OIDTotal == "" {
+		return fmt.Errorf("perfil %s: no puede estar verificado sin OID propios", p.ID)
+	}
+	if p.Verified && strings.TrimSpace(p.Notes) == "" {
+		return fmt.Errorf("perfil %s: un perfil verificado debe explicar en notes cómo se verificó", p.ID)
+	}
+	if p.Enterprise < 0 {
+		return fmt.Errorf("perfil %s: enterprise inválido", p.ID)
+	}
+	return nil
 }

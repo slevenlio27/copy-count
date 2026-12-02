@@ -82,6 +82,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/printers/{id}/poll", s.pollPrinter)
 	mux.HandleFunc("POST /api/printers/{id}/readings", s.manualReading)
 	mux.HandleFunc("GET /api/profiles", s.listProfiles)
+	mux.HandleFunc("POST /api/profiles/suggest", s.suggestProfile)
 	mux.HandleFunc("POST /api/detect", s.detect)
 	mux.HandleFunc("POST /api/discover", s.startDiscover)
 	mux.HandleFunc("GET /api/discover", s.discoverStatus)
@@ -171,6 +172,41 @@ func (s *Server) addPrinter(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) listProfiles(w http.ResponseWriter, r *http.Request) {
 	ok(w, profiles.All())
+}
+
+// suggestProfile genera un perfil de impresora a partir de un snmpwalk pegado o subido.
+func (s *Server) suggestProfile(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Walk  string
+		Color *int64
+		Mono  *int64
+		ID    string
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<20)).Decode(&in); err != nil {
+		fail(w, 400, "JSON inválido o volcado demasiado grande (máximo 8 MB)")
+		return
+	}
+	entries, err := profiles.ParseWalk(strings.NewReader(in.Walk))
+	if err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	h := profiles.ParseHints(in.Walk)
+	if in.Color != nil {
+		h.Color = in.Color
+	}
+	if in.Mono != nil {
+		h.Mono = in.Mono
+	}
+	if in.ID != "" {
+		h.ID = in.ID
+	}
+	sg, err := profiles.Suggest(entries, h)
+	if err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	ok(w, map[string]any{"json": sg.JSON(), "profile": sg.Profile, "model": sg.Model, "total": sg.Total, "candidates": sg.Candidates, "warnings": sg.Warnings})
 }
 
 // detect identifica marca y modelo de una impresora por IP sin guardarla.

@@ -193,6 +193,21 @@ body.viewer .vh{display:none}
 </section>
 
 <section class="vh">
+  <h2>Compartir el perfil de mi impresora</h2>
+  <details><summary>Generar un perfil desde un snmpwalk</summary>
+    <p class="mut">Si tu impresora no separa color y B/N, ayuda a la comunidad: pega aquí la salida de <code>snmpwalk -v2c -c public -On IP 1.3.6.1.2.1.43</code> y de <code>… 1.3.6.1.4.1</code>, e indica los contadores de color y B/N que muestra la hoja de uso de la impresora. No incluyas números de serie ni direcciones privadas que no quieras compartir.</p>
+    <div class="row" style="margin-top:8px">
+      <label>Color (hoja de uso) <input type="number" min="0" id="pcolor"></label>
+      <label>B/N (hoja de uso) <input type="number" min="0" id="pmono"></label>
+      <label>Archivo <input type="file" id="pfile"></label>
+    </div>
+    <textarea id="pwalk" rows="6" style="width:100%;margin-top:8px" placeholder="Pega aquí el snmpwalk"></textarea>
+    <div class="row" style="margin-top:8px"><button id="pgen">Generar perfil</button></div>
+    <div id="pres" style="margin-top:8px"></div>
+  </details>
+</section>
+
+<section class="vh">
   <h2>Agregar impresora</h2>
   <form id="addform" class="row">
     <label>Nombre <input name="name" required placeholder="Recepción"></label>
@@ -348,6 +363,11 @@ $('#jxlsx').onclick=()=>{location.href=`/api/jobs/report.xlsx?from=${$('#jfrom')
 $('#jimport').onclick=async()=>{const f=$('#jfile').files[0];if(!f){toast('Elige un archivo');return}
   try{const r=await api('/api/jobs/import',{method:'POST',body:{format:$('#jfmt').value,data:await f.text()}});
     toast(`Leídos ${r.read}: ${r.imported} nuevos, ${r.duplicates} repetidos, ${r.skipped} líneas ignoradas`);loadJobs()}catch(err){toast(err.message)}};
+$('#pfile').onchange=async e=>{const f=e.target.files[0];if(f)$('#pwalk').value=await f.text()};
+$('#pgen').onclick=async()=>{const num=v=>v===''?undefined:+v;
+  try{const r=await api('/api/profiles/suggest',{method:'POST',body:{walk:$('#pwalk').value,color:num($('#pcolor').value),mono:num($('#pmono').value)}});
+    $('#pres').innerHTML=(r.warnings||[]).map(w=>`<p class="mut">⚠ ${esc(w)}</p>`).join('')+`<p>Modelo: <b>${esc(r.model||'?')}</b> · total ${fmt(r.total)}</p><textarea readonly rows="14" style="width:100%">${esc(r.json)}</textarea><p class="mut">Cópialo y ábrelo como issue en GitHub con la plantilla «Perfil de impresora» (docs/perfiles-comunitarios.md).</p>`}
+  catch(err){toast(err.message)}};
 const nf=$('#notform');
 async function loadNotify(){
   const c=await api('/api/notifications');

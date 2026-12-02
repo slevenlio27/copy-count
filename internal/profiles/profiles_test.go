@@ -77,3 +77,23 @@ func TestParseRejectsBad(t *testing.T) {
 		t.Error("regex inválida")
 	}
 }
+
+func TestParseRechazaPerfilesMalos(t *testing.T) {
+	bad := map[string]string{
+		"id":        `[{"id":"Mi Perfil","name":"x"}]`,
+		"oid":       `[{"id":"a","name":"x","oidColor":"abc","oidMono":"1.3.6.1.4.1.1.2"}]`,
+		"solo uno":  `[{"id":"a","name":"x","oidColor":"1.3.6.1.4.1.1.2.3"}]`,
+		"iguales":   `[{"id":"a","name":"x","oidColor":"1.3.6.1.4.1.1.2.3","oidMono":"1.3.6.1.4.1.1.2.3"}]`,
+		"sin notas": `[{"id":"a","name":"x","oidColor":"1.3.6.1.4.1.1.2.3","oidMono":"1.3.6.1.4.1.1.2.4","verified":true}]`,
+		"regex":     `[{"id":"a","name":"x","match":["("]}]`,
+	}
+	for name, js := range bad {
+		if _, err := Parse([]byte(js)); err == nil {
+			t.Errorf("%s: debía fallar", name)
+		}
+	}
+	ok := `[{"id":"a-b","name":"x","oidColor":"1.3.6.1.4.1.1.2.3","oidMono":"1.3.6.1.4.1.1.2.4","verified":true,"notes":"hoja de uso"}]`
+	if _, err := Parse([]byte(ok)); err != nil {
+		t.Fatal(err)
+	}
+}

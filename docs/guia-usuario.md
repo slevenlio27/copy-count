@@ -108,7 +108,7 @@ Cada campo es opcional. Si indicas OID total, ese valor se usa para el total. Si
    Busca valores que cambien al imprimir: son los contadores.
 3. Confirma el resultado imprimiendo una página de cada tipo y leyendo de nuevo. El contador debe subir en la misma cantidad de hojas.
 
-Si lo lograste con tu modelo, agrégalo a la [lista de compatibilidad](compatibilidad.md). Así ayudas a otros usuarios.
+Si lo lograste con tu modelo, agrégalo a la [lista de compatibilidad](compatibilidad.md). Así ayudas a otros usuarios. Para generar el perfil de tu modelo desde un `snmpwalk` (en el panel, «Compartir el perfil de mi impresora», o con `copy-count profile`), mira [perfiles de la comunidad](perfiles-comunitarios.md).
 
 ## 5. Captura manual
 
