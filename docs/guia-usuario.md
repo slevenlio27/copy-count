@@ -42,7 +42,7 @@ Copy Count … — panel en http://127.0.0.1:8080  (base de datos: …)
 
 Abre `http://127.0.0.1:8080` en tu navegador. Esa es la pantalla principal (el panel). Mientras la terminal esté abierta, el programa sigue funcionando. Para detenerlo, presiona `Ctrl+C`.
 
-> El panel solo se ve desde tu propio equipo y no tiene contraseña. Si quieres verlo desde otro equipo de tu red, consulta la [opción `-addr`](#9-opciones-de-la-línea-de-comandos), pero hazlo solo en redes de confianza.
+> La primera vez que abras el panel te pedirá **crear el administrador** (usuario y contraseña). Si solo lo usas en tu propio equipo puedes elegir *Continuar sin contraseña*. Si quieres verlo desde otro equipo de tu red, consulta la [opción `-addr`](#9-opciones-de-la-línea-de-comandos) y la sección [Acceso con contraseña](#acceso-con-contraseña).
 
 ## 3. Agregar una impresora
 
@@ -260,6 +260,15 @@ Comandos:
 | Comando | Descripción |
 |---|---|
 | `copy-count mock` | Impresora SNMP simulada para pruebas (ver [modo de prueba](#8-modo-de-prueba-sin-impresora)). Acepta `-addr`, por defecto `127.0.0.1:1161`. |
+
+### Acceso con contraseña
+
+- **Primer arranque**: el panel pide crear el administrador (usuario de 3 a 40 caracteres con letras, números, `.`, `-` o `_`; contraseña de 8 a 128 caracteres). Mientras no exista, no se puede ver ningún dato.
+- **Uso local cómodo**: cuando el panel escucha solo en este equipo (`127.0.0.1`, lo normal), la pantalla inicial ofrece **Continuar sin contraseña**. Más tarde puedes pulsar **Activar contraseña** (arriba a la derecha) para crear el administrador. Si cambias `-addr` para abrirlo a la red, esa opción se ignora y se exige crear el administrador.
+- **Iniciar sesión**: la sesión dura 12 horas, o 30 días si marcas *Mantener la sesión 30 días*. **Salir** la cierra.
+- **Usuarios** (solo administradores, bloque *Usuarios del panel*): agrega usuarios con rol **Administrador** (todo) o **Solo consulta** (ver y exportar, sin cambiar nada ni ver usuarios ni la configuración de correo), restablece contraseñas y quita usuarios. Siempre debe quedar un administrador y no puedes borrar tu propia cuenta. Cada quien puede cambiar su contraseña; al hacerlo se cierran sus otras sesiones.
+- **Seguridad**: las contraseñas se guardan con Argon2id (nunca en claro); la sesión usa una cookie `HttpOnly` y `SameSite=Strict` y en la base solo se guarda su huella; tras 5 intentos fallidos el acceso se bloquea 5 minutos; en uso local se rechazan peticiones con otro nombre de equipo (defensa contra DNS rebinding) y las escrituras desde otros orígenes.
+- **Límite importante**: Copy Count habla HTTP sin cifrar. Para abrirlo en una red usa solo redes de confianza o ponlo detrás de un proxy con HTTPS (la cookie se marca `Secure` si llega `X-Forwarded-Proto: https`). Si olvidas la contraseña de todos los administradores, detén el programa y borra las filas de la tabla `users` de la base de datos (o la base entera si no te importa el historial).
 
 ### Icono en la bandeja del sistema
 

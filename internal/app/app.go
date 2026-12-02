@@ -46,7 +46,7 @@ func Run(ctx context.Context, o Options) error {
 	go poller.Run(ctx, st, o.Interval)
 	go (&notify.Scheduler{St: st, Send: notify.SMTP}).Run(ctx)
 
-	srv := &http.Server{Addr: o.Addr, Handler: (&web.Server{St: st}).Handler(), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: o.Addr, Handler: (&web.Server{St: st, Auth: true, Loopback: IsLoopback(o.Addr)}).Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
 		sc, c := context.WithTimeout(context.Background(), 3*time.Second)

@@ -21,3 +21,16 @@ func PanelURL(addr string) string {
 	}
 	return "http://" + host + ":" + port
 }
+
+// IsLoopback indica si la dirección de escucha acepta conexiones solo de este equipo.
+func IsLoopback(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	return ip != nil && ip.IsLoopback()
+}

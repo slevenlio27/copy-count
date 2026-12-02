@@ -12,9 +12,11 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/slevenlio27/copy-count/internal/alerts"
+	"github.com/slevenlio27/copy-count/internal/auth"
 	"github.com/slevenlio27/copy-count/internal/discover"
 	"github.com/slevenlio27/copy-count/internal/export"
 	"github.com/slevenlio27/copy-count/internal/notify"
@@ -40,6 +42,15 @@ type Server struct {
 	Now  func() time.Time
 	Disc Discoverer    // nil: se crea el buscador estándar
 	Send notify.Sender // nil: SMTP real
+	// Auth activa el control de acceso (usuarios, sesiones, validación de Host y
+	// Origin). Si es false el panel queda abierto (pruebas).
+	Auth bool
+	// Loopback: el panel solo escucha en este equipo. Permite trabajar sin
+	// contraseña (si se elige) y activa la defensa contra DNS rebinding.
+	Loopback bool
+
+	limOnce sync.Once
+	limiter *auth.Limiter
 }
 
 func (s *Server) now() time.Time {
@@ -56,6 +67,15 @@ func (s *Server) Handler() http.Handler {
 	}
 	sub, _ := fs.Sub(staticFS, "static")
 	mux.Handle("GET /", http.FileServer(http.FS(sub)))
+	mux.HandleFunc("GET /api/session", s.session)
+	mux.HandleFunc("POST /api/setup", s.setup)
+	mux.HandleFunc("POST /api/login", s.login)
+	mux.HandleFunc("POST /api/logout", s.logout)
+	mux.HandleFunc("GET /api/users", s.listUsers)
+	mux.HandleFunc("POST /api/users", s.addUser)
+	mux.HandleFunc("DELETE /api/users/{id}", s.deleteUser)
+	mux.HandleFunc("PUT /api/users/{id}/password", s.resetPassword)
+	mux.HandleFunc("PUT /api/me/password", s.changeMyPassword)
 	mux.HandleFunc("GET /api/printers", s.listPrinters)
 	mux.HandleFunc("POST /api/printers", s.addPrinter)
 	mux.HandleFunc("DELETE /api/printers/{id}", s.deletePrinter)
@@ -84,7 +104,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/notifications/send-now", s.sendNow)
 	mux.HandleFunc("GET /api/stats", s.stats)
 	mux.HandleFunc("GET /api/export.xlsx", s.exportXLSX)
-	return jsonOnly(mux)
+	if !s.Auth {
+		return jsonOnly(mux)
+	}
+	return s.guard(jsonOnly(mux))
 }
 
 // jsonOnly rechaza escrituras que no sean JSON: evita que otra página web

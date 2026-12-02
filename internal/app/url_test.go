@@ -16,3 +16,11 @@ func TestPanelURL(t *testing.T) {
 		}
 	}
 }
+
+func TestIsLoopback(t *testing.T) {
+	for in, want := range map[string]bool{"127.0.0.1:8080": true, "localhost:80": true, "[::1]:8080": true, ":8080": false, "0.0.0.0:80": false, "192.168.1.5:80": false, "basura": false} {
+		if got := IsLoopback(in); got != want {
+			t.Errorf("%s: %v", in, got)
+		}
+	}
+}
