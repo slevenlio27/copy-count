@@ -90,3 +90,15 @@ Al contribuir, aceptas que tu aporte se publique bajo la [licencia MIT](LICENSE)
 La forma más fácil es generarlo: `copy-count profile -walk volcado.txt -color N -mono N` (guía en [docs/perfiles-comunitarios.md](docs/perfiles-comunitarios.md)); CI valida `profiles.json` con `copy-count profile -check`.
 
 Los perfiles están en `internal/profiles/profiles.json` (un objeto por familia). Campos: `id`, `name`, `vendor`, `enterprise` (número de empresa de `sysObjectID`, `1.3.6.1.4.1.N`), `match` (expresiones regulares opcionales sobre el modelo para separar familias del mismo fabricante), `oidTotal` (opcional; por defecto `prtMarkerLifeCount`), `oidColor`, `oidMono`, `verified` y `notes`. Marca `verified: true` solo tras la prueba descrita en `docs/compatibilidad.md`, y añade un caso a `internal/profiles/profiles_test.go`. Para probar sin impresora usa `snmpmock` (ver `internal/snmpclient/detect_test.go`).
+
+## Traducciones
+
+El panel usa el español como idioma base: los textos están en español en `internal/web/static/index.html` y en el JS. Cada idioma es un archivo `internal/web/static/lang/XX.json` que asigna a cada texto en español su traducción (`"Guardar": "Save"`). Los textos con datos variables llevan `{}` en el mismo orden (`"Leídos {}: {} nuevos": "Read {}: {} new"`). Lo que no está traducido se muestra en español.
+
+Para añadir un idioma:
+
+1. Copia `lang/en.json` a `lang/XX.json` (código de idioma de dos letras) y traduce los valores.
+2. Agrega `XX: 'Nombre'` a `LANGS` en `static/i18n.js` y `"XX"` a `langs` en `internal/web/i18n_test.go`.
+3. Si añades textos nuevos al panel en español, agrégalos también a todos los `lang/*.json`; `go test ./internal/web` avisa de lo que falte respecto al inglés.
+
+Los correos, los archivos de Excel y los registros siguen en español por ahora.

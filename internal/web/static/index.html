@@ -45,7 +45,7 @@ body.viewer .vh{display:none}
 </style>
 </head>
 <body>
-<header><h1>Copy Count</h1><span>Contador de copias por impresora</span></header>
+<header><h1>Copy Count</h1><span>Contador de copias por impresora</span><select id="lang" aria-label="Idioma" style="margin-left:auto"></select></header>
 <main>
 <div id="alertbar" role="status"></div>
 <section>
@@ -244,9 +244,10 @@ body.viewer .vh{display:none}
 </section>
 </main>
 <div id="msg"></div>
+<script src="/i18n.js"></script>
 <script>
 const $=s=>document.querySelector(s);
-const fmt=v=>v==null?'—':v.toLocaleString('es');
+const fmt=v=>v==null?'—':v.toLocaleString(I18N.locale);
 const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*60000);return z.toISOString().slice(0,10)};
 function toast(t){const m=$('#msg');m.textContent=t;m.style.display='block';setTimeout(()=>m.style.display='none',3500)}
 async function api(path,opt={}){
@@ -259,7 +260,7 @@ async function api(path,opt={}){
 const START=[];
 let PROFILES=[],SET={currency:'$',costColor:0,costMono:0};
 const priced=()=>SET.costColor>0||SET.costMono>0;
-const money=v=>SET.currency+' '+(v||0).toLocaleString('es',{minimumFractionDigits:2,maximumFractionDigits:2});
+const money=v=>SET.currency+' '+(v||0).toLocaleString(I18N.locale,{minimumFractionDigits:2,maximumFractionDigits:2});
 const pname=id=>{const p=PROFILES.find(x=>x.id===id);return p?p.name+(p.verified?'':' (no verificado)'):id==='auto'?'detectando…':id==='custom'?'Personalizado':id};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -298,7 +299,7 @@ async function loadPrinters(){
       <button class="del" data-del="${p.id}">Quitar</button></div>
     ${p.mode==='snmp'?`<div class="mut">Perfil: ${esc(pname(p.profile))}</div>`:''}
     ${p.lastError?(p.lastError.startsWith('Aviso:')?`<div class="mut" style="color:#b45309">${esc(p.lastError)}</div>`:`<div class="err">Último error: ${esc(p.lastError)}</div>`):''}
-    ${p.lastReadAt?`<div class="mut">Última lectura: ${new Date(p.lastReadAt*1000).toLocaleString('es')}</div>`:''}
+    ${p.lastReadAt?`<div class="mut">Última lectura: ${new Date(p.lastReadAt*1000).toLocaleString(I18N.locale)}</div>`:''}
     ${suppliesHTML(supBy[p.id]||[])}
     ${p.mode==='manual'?`<form class="row manual" data-id="${p.id}" style="margin-top:6px">
       <label>Total <input name="total" type="number" min="0"></label>
@@ -310,8 +311,8 @@ async function loadPrinters(){
 const COLORS=[['color','var(--col)','Color'],['mono','var(--bn)','Blanco y negro'],['unsplit','var(--uns)','Sin desglose']];
 function niceMax(v){if(v<=0)return 1;const p=Math.pow(10,Math.floor(Math.log10(v))),f=v/p;return(f<=1?1:f<=2?2:f<=5?5:10)*p}
 function periodLabel(k,g){
-  if(g==='month'){const[y,m]=k.split('-');return new Date(+y,m-1,1).toLocaleDateString('es',{month:'short',year:'2-digit'})}
-  const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('es',{day:'numeric',month:'short'})+(g==='week'?' (sem.)':'')}
+  if(g==='month'){const[y,m]=k.split('-');return new Date(+y,m-1,1).toLocaleDateString(I18N.locale,{month:'short',year:'2-digit'})}
+  const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(I18N.locale,{day:'numeric',month:'short'})+(g==='week'?t(' (sem.)'):'')}
 // Barras apiladas en SVG: sin librerías ni CDN, funciona sin internet.
 function stackedBars(el,items,label){
   if(!items.some(i=>i.total>0)){el.innerHTML='<div class="empty">Sin copias en este periodo.</div>';return}
@@ -437,7 +438,7 @@ document.addEventListener('click',async e=>{
   const poll=e.target.dataset.poll,del=e.target.dataset.del;
   try{
     if(poll){await api(`/api/printers/${poll}/poll`,{method:'POST',body:{}});toast('Lectura guardada');refresh()}
-    if(del&&confirm('¿Quitar la impresora y todo su historial?')){await api('/api/printers/'+del,{method:'DELETE'});refresh()}
+    if(del&&confirm(t('¿Quitar la impresora y todo su historial?'))){await api('/api/printers/'+del,{method:'DELETE'});refresh()}
   }catch(err){toast(err.message);refresh()}
 });
 document.addEventListener('submit',async e=>{
@@ -551,14 +552,16 @@ document.addEventListener('submit',async e=>{
     else if(f.classList.contains('urst')){e.preventDefault();await api(`/api/users/${f.dataset.id}/password`,{method:'PUT',body:{password:f.p.value}});f.reset();toast('Contraseña cambiada')}
   }catch(err){toast(err.message)}
 });
-document.addEventListener('click',async e=>{const id=e.target.dataset.deluser;if(!id||!confirm('¿Quitar este usuario?'))return;
+document.addEventListener('click',async e=>{const id=e.target.dataset.deluser;if(!id||!confirm(t('¿Quitar este usuario?')))return;
   try{await api('/api/users/'+id,{method:'DELETE'});loadUsers()}catch(err){toast(err.message)}});
 async function boot(){
   let s;
   try{s=await(await fetch('/api/session')).json()}catch(e){document.body.innerHTML='<p style="padding:20px">No se pudo conectar con Copy Count.</p>';return}
   if(s.setup||!s.authenticated){showAuth(s);return}
-  initUser(s);START.forEach(f=>f());refresh();setInterval(refresh,60000);
+  initUser(s);START.forEach(f=>f());refresh();READY=true;setInterval(refresh,60000);
 }
+let READY=false;
+window.addEventListener('langchange',()=>{if(READY)refresh().catch(()=>{})});
 boot();
 </script>
 </body>

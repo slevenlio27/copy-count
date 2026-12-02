@@ -263,6 +263,12 @@ Comandos:
 | `copy-count profile` | Genera o valida perfiles de impresora ([guía](perfiles-comunitarios.md)). |
 | `copy-count mock` | Impresora SNMP simulada para pruebas (ver [modo de prueba](#8-modo-de-prueba-sin-impresora)). Acepta `-addr`, por defecto `127.0.0.1:1161`. |
 
+### Idioma del panel
+
+El panel está en español, inglés (English), portugués (Português) y francés (Français). Al abrirlo elige el idioma de tu navegador (si no está disponible, español); el selector de la esquina superior cambia el idioma y el navegador lo recuerda. Sin salir de la página, los textos, números y fechas cambian al instante.
+
+Límites actuales: el correo de resumen diario, los archivos de Excel y el texto que escribe el propio programa en los registros siguen en español; los avisos de impresoras con nombres de consumibles dependen de lo que informe cada impresora. Para añadir o corregir una traducción mira [CONTRIBUTING](../CONTRIBUTING.md#traducciones).
+
 ### Acceso con contraseña
 
 - **Primer arranque**: el panel pide crear el administrador (usuario de 3 a 40 caracteres con letras, números, `.`, `-` o `_`; contraseña de 8 a 128 caracteres). Mientras no exista, no se puede ver ningún dato.
