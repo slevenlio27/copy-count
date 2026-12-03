@@ -315,5 +315,11 @@
  "Copias por impresora": "Cópias por impressora",
  "{} · Color: {}": "{} · Cor: {}",
  "{} · Blanco y negro: {}": "{} · Preto e branco: {}",
- "{} · Sin desglose: {}": "{} · Sem detalhamento: {}"
+ "{} · Sin desglose: {}": "{} · Sem detalhamento: {}",
+ "Resumen": "Resumo",
+ "Reportes": "Relatórios",
+ "Ajustes": "Configurações",
+ "Navegación principal": "Navegação principal",
+ "Ir al contenido": "Ir para o conteúdo",
+ "Acumulado": "Acumulado"
 }
