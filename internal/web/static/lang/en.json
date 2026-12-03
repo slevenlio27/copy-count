@@ -315,5 +315,11 @@
  "Copias por impresora": "Copies per printer",
  "{} · Color: {}": "{} · Color: {}",
  "{} · Blanco y negro: {}": "{} · Black and white: {}",
- "{} · Sin desglose: {}": "{} · No breakdown: {}"
+ "{} · Sin desglose: {}": "{} · No breakdown: {}",
+ "Resumen": "Overview",
+ "Reportes": "Reports",
+ "Ajustes": "Settings",
+ "Navegación principal": "Main navigation",
+ "Ir al contenido": "Skip to content",
+ "Acumulado": "Accumulated"
 }

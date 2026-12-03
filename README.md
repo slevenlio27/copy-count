@@ -7,6 +7,7 @@ Cuenta cuántas copias imprimen tus impresoras, a color y en blanco y negro. Pen
 - Búsqueda de impresoras en la red local (botón «Buscar impresoras») y alta con un clic
 - Resumen diario por impresora (total, color, blanco y negro)
 - Estadísticas con gráficos (copias por día, semana o mes; comparación entre impresoras; color vs. blanco y negro), sin conexión a internet
+- Panel con barra de navegación fija arriba (Resumen, Estadísticas, Impresoras, Costos, Alertas, Reportes, Ajustes), modo claro/oscuro automático y cifras tipo cuentakilómetros
 - Costos: precio por copia a color y en blanco y negro (global o por impresora), costo por impresora y mes en el panel y en el Excel
 - Alertas en el panel: límites de copias por impresora (día o mes) y aviso cuando una impresora deja de responder
 - Resumen diario por correo (SMTP configurable) y exportes programados a Excel en una carpeta
