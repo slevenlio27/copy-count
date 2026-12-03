@@ -46,6 +46,10 @@ Abre el panel, agrega tus impresoras y listo. Para conectarlas por SNMP o para c
 
 Por defecto el panel solo escucha en tu propio equipo y **no tiene contraseña**: no lo expongas a Internet.
 
+## Actualizaciones
+
+Copy Count consulta en GitHub si hay una versión nueva y lo avisa en la barra superior. En **Ajustes → Actualizaciones** un administrador puede instalarla con un clic: se descarga el archivo oficial de su sistema, se verifica su suma SHA-256 (`checksums.txt` del release), se reemplaza el programa y se reinicia; los datos no se tocan. Se puede desactivar la búsqueda automática en esa misma sección. Si el programa está instalado en una carpeta sin permiso de escritura (por ejemplo, el paquete .deb/.rpm como servicio), el panel lo indica y hay que actualizar con el paquete nuevo.
+
 ## Cómo se cuentan las copias
 
 Las impresoras guardan un contador acumulado. Copy Count lo lee periódicamente y el resumen de un día es la suma de los aumentos entre lecturas. Si el contador baja (por reinicio o cambio de placa), esa lectura se toma como nuevo punto de partida. Por eso las copias solo se cuentan desde la primera lectura, que siempre marca 0.
@@ -100,6 +104,8 @@ Copy Count is a small open source tool that tracks how many pages your printers 
 **Contributing:** see [CONTRIBUTING.md](CONTRIBUTING.md). Verified OIDs for printer models are especially welcome; see [docs/compatibilidad.md](docs/compatibilidad.md).
 
 Full documentation is in Spanish; the dashboard itself is translated (see [CONTRIBUTING.md](CONTRIBUTING.md#traducciones) to add a language).
+
+Updates: the panel checks GitHub for new releases, shows a banner, and an admin can install the new version from **Settings → Updates** (the official archive is downloaded, verified against `checksums.txt` with SHA-256, swapped in, and Copy Count restarts). Automatic checking can be turned off there.
 
 ## Licencia
 
