@@ -109,10 +109,13 @@ func TestFirstRunSetupLoginAndRoles(t *testing.T) {
 	if w := c.do("GET", "/api/printers", nil); w.Code != 200 {
 		t.Fatal(w.Code)
 	}
-	for _, tc := range [][]string{{"POST", "/api/printers"}, {"DELETE", "/api/printers/1"}, {"PUT", "/api/settings"}, {"GET", "/api/users"}, {"GET", "/api/notifications"}} {
+	for _, tc := range [][]string{{"POST", "/api/printers"}, {"DELETE", "/api/printers/1"}, {"PUT", "/api/settings"}, {"GET", "/api/users"}, {"GET", "/api/notifications"}, {"POST", "/api/update/apply"}, {"PUT", "/api/update"}} {
 		if w := c.do(tc[0], tc[1], map[string]any{}); w.Code != 403 {
 			t.Errorf("%s %s: un viewer debe recibir 403, recibió %d", tc[0], tc[1], w.Code)
 		}
+	}
+	if w := c.do("GET", "/api/update", nil); w.Code != 200 {
+		t.Errorf("un viewer sí puede ver si hay versión nueva: %d", w.Code)
 	}
 }
 

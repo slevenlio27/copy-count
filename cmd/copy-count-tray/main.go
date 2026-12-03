@@ -7,10 +7,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"log"
 	"os/exec"
 	"runtime"
+	"sync/atomic"
 	"time"
 
 	"fyne.io/systray"
@@ -44,9 +46,14 @@ func main() {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
+	var restart atomic.Bool
 	go func() {
 		defer close(done)
-		if err := app.Run(ctx, app.Options{Addr: *addr, DB: *dbPath, Interval: *interval, Version: version}); err != nil {
+		err := app.Run(ctx, app.Options{Addr: *addr, DB: *dbPath, Interval: *interval, Version: version})
+		if errors.Is(err, app.ErrRestart) {
+			restart.Store(true)
+			systray.Quit()
+		} else if err != nil {
 			log.Printf("Copy Count: %v", err)
 		}
 	}()
@@ -79,4 +86,10 @@ func main() {
 		case <-time.After(5 * time.Second):
 		}
 	})
+	if restart.Load() { // actualización aplicada: arranca la versión nueva
+		log.Print("Reiniciando con la versión actualizada…")
+		if err := app.Relaunch(); err != nil {
+			log.Fatal(err)
+		}
+	}
 }

@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -64,7 +65,12 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	if err := app.Run(ctx, app.Options{Addr: *addr, DB: *dbPath, Interval: *interval, Version: version}); err != nil {
+	err := app.Run(ctx, app.Options{Addr: *addr, DB: *dbPath, Interval: *interval, Version: version})
+	if errors.Is(err, app.ErrRestart) {
+		log.Print("Reiniciando con la versión actualizada…")
+		err = app.Relaunch()
+	}
+	if err != nil {
 		log.Fatal(err)
 	}
 }

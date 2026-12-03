@@ -48,6 +48,10 @@ type Server struct {
 	// Loopback: el panel solo escucha en este equipo. Permite trabajar sin
 	// contraseña (si se elige) y activa la defensa contra DNS rebinding.
 	Loopback bool
+	// Updater comprueba y aplica actualizaciones; nil las desactiva (pruebas).
+	Updater Updater
+	// Restart reinicia el programa tras aplicar una actualización.
+	Restart func()
 	// DBPath es el archivo de la base de datos; permite dejar restauraciones pendientes.
 	DBPath string
 
@@ -108,6 +112,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/backup", s.downloadBackup)
 	mux.HandleFunc("POST /api/restore", s.uploadRestore)
 	mux.HandleFunc("DELETE /api/restore", s.cancelRestore)
+	mux.HandleFunc("GET /api/update", s.getUpdate)
+	mux.HandleFunc("PUT /api/update", s.putUpdate)
+	mux.HandleFunc("POST /api/update/apply", s.applyUpdate)
 	mux.HandleFunc("GET /api/stats", s.stats)
 	mux.HandleFunc("GET /api/export.xlsx", s.exportXLSX)
 	if !s.Auth {

@@ -4,17 +4,24 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	"github.com/slevenlio27/copy-count/internal/notify"
 	"github.com/slevenlio27/copy-count/internal/poller"
 	"github.com/slevenlio27/copy-count/internal/store"
+	"github.com/slevenlio27/copy-count/internal/update"
 	"github.com/slevenlio27/copy-count/internal/web"
 )
+
+// ErrRestart lo devuelve Run cuando el panel pidió reiniciar tras una actualización:
+// el llamador debe cerrar lo suyo y llamar a Relaunch.
+var ErrRestart = errors.New("reinicio solicitado")
 
 // Options son los ajustes de arranque.
 type Options struct {
@@ -36,7 +43,11 @@ func DefaultDB() string {
 }
 
 // Run abre la base de datos y sirve el panel hasta que ctx termine.
-func Run(ctx context.Context, o Options) error {
+func Run(parent context.Context, o Options) error {
+	ctx, cancel := context.WithCancel(parent)
+	defer cancel()
+	var restart atomic.Bool
+	update.CleanupOld()
 	if ok, prev, err := store.ApplyPendingRestore(o.DB, time.Now()); err != nil {
 		log.Printf("restauración pendiente descartada: %v", err)
 	} else if ok {
@@ -51,8 +62,12 @@ func Run(ctx context.Context, o Options) error {
 	go poller.Run(ctx, st, o.Interval)
 	go (&notify.Scheduler{St: st, Send: notify.SMTP}).Run(ctx)
 
-	srv := &http.Server{Addr: o.Addr, Handler: (&web.Server{St: st, Auth: true, DBPath: o.DB, Loopback: IsLoopback(o.Addr)}).Handler(), ReadHeaderTimeout: 10 * time.Second}
+	ws := &web.Server{St: st, Auth: true, DBPath: o.DB, Loopback: IsLoopback(o.Addr), Updater: update.New(o.Version),
+		Restart: func() { restart.Store(true); cancel() }}
+	srv := &http.Server{Addr: o.Addr, Handler: ws.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	shut := make(chan struct{})
 	go func() {
+		defer close(shut)
 		<-ctx.Done()
 		sc, c := context.WithTimeout(context.Background(), 3*time.Second)
 		defer c()
@@ -61,6 +76,10 @@ func Run(ctx context.Context, o Options) error {
 	log.Printf("Copy Count %s — panel en http://%s  (base de datos: %s)", o.Version, o.Addr, o.DB)
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		return err
+	}
+	<-shut // deja terminar las respuestas en curso antes de cerrar o reiniciar
+	if restart.Load() {
+		return ErrRestart
 	}
 	return nil
 }
