@@ -11,6 +11,7 @@
 :root{
   --bg:#eef1f4;--card:#fff;--fg:#13181f;--mut:#5b6573;--line:#dbe1e8;--line2:#c9d1db;
   --acc:#0a6d8c;--on:#fff;--acc-soft:#e1f1f6;--col:#cc1a6c;--bn:#2a3340;--err:#b3261e;--uns:#8a95a4;--warn:#9a5a06;
+  --p1:#0a6d8c;--p2:#cc1a6c;--p3:#a87b00;--p4:#5b4bc4;--p5:#2f8f4e;--p6:#c2571a;
   --nav:#13181f;--nav-fg:#e8edf3;--nav-mut:#9aa6b6;--ink:#13181f;
   --shadow:0 1px 2px rgba(19,24,31,.06),0 6px 20px -12px rgba(19,24,31,.18);
   --r:12px;--ease:cubic-bezier(.2,.8,.2,1);
@@ -21,6 +22,7 @@
 @media(prefers-color-scheme:dark){:root{
   --bg:#0d1116;--card:#151b22;--fg:#e6ebf1;--mut:#97a3b3;--line:#252e39;--line2:#344050;
   --acc:#4cc3e6;--on:#05222c;--acc-soft:#10303b;--col:#ff6aae;--bn:#c3cddb;--err:#ff8a80;--uns:#6f7c8d;--warn:#f0a43c;
+  --p1:#4cc3e6;--p2:#ff6aae;--p3:#f5c400;--p4:#a99bff;--p5:#5fd38a;--p6:#ff9a5c;
   --nav:#090c10;--shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px -14px rgba(0,0,0,.7);
 }}
 *{box-sizing:border-box}
@@ -141,6 +143,19 @@ body:not([data-v=resumen]):not([data-v=alertas]) #alertbar{display:none}
 .chart .ax{stroke:var(--mut)}
 .chart rect{transition:opacity .15s}
 .chart:hover rect{opacity:.55}.chart rect:hover{opacity:1}
+.cwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.cwrap .chart{min-width:540px}
+.chart .ln{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.chart .ln.dash{stroke-dasharray:5 4}
+.chart circle{stroke:var(--card);stroke-width:1.5;transition:r .12s}
+.chart circle:hover{r:6}
+.chart .gb{transition:opacity .15s}
+.chart:hover .gb{opacity:.55}.chart .gb:hover{opacity:1}
+.chart.nofade:hover rect{opacity:1}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:13px;color:var(--mut)}
+.legend .sw{margin:0 5px 0 0;vertical-align:-1px}
+.delta{font-size:13px;font-weight:600}
+.delta.up{color:var(--err)}.delta.down{color:var(--p5)}
 .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 12px}
 .tiles{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0}
 .tile{flex:1;min-width:130px;border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--bg)}
@@ -220,6 +235,19 @@ body:not([data-v=resumen]):not([data-v=alertas]) #alertbar{display:none}
   <h3 style="margin-top:20px">Comparación entre impresoras</h3>
   <div id="spchart"></div>
   <p class="mut" style="margin-bottom:0"><span class="sw" style="background:var(--col);margin-left:0"></span>Color<span class="sw" style="background:var(--bn)"></span>Blanco y negro<span class="sw" style="background:var(--uns)"></span>Sin desglose (la impresora solo informa el total)</p>
+  <h3 style="margin-top:28px">Tendencia mensual</h3>
+  <div class="row">
+    <label>Meses a mostrar
+      <select id="tmonths"><option value="6">Últimos 6 meses</option><option value="12" selected>Últimos 12 meses</option><option value="24">Últimos 24 meses</option></select>
+    </label>
+  </div>
+  <div id="ttiles" class="tiles"></div>
+  <h4 style="margin:12px 0 4px">Color vs blanco y negro</h4>
+  <div id="tchart" class="cwrap"></div>
+  <div id="tlegend" class="legend"></div>
+  <h4 style="margin:20px 0 4px">Comparación mensual entre impresoras</h4>
+  <div id="tpchart" class="cwrap"></div>
+  <div id="tplegend" class="legend"></div>
 </section>
 </div>
 
@@ -545,6 +573,54 @@ async function loadStats(){
   hBars($('#spchart'),st.byPrinter.map(p=>({...p,label:p.printer})));
 }
 $('#srange').onchange=$('#sgroup').onchange=()=>loadStats().catch(e=>toast(e.message));
+// Tendencia mensual: líneas color vs B/N y barras agrupadas por impresora (SVG propio, sin CDN).
+const PCOL=[1,2,3,4,5,6].map(i=>`var(--p${i})`);
+function lineChart(el,labels,series,label){
+  if(!series.some(s=>s.vals.some(v=>v>0))){el.innerHTML='<div class="empty">'+'Sin copias en este periodo.'+'</div>';return}
+  const W=720,H=240,L=48,B=30,T=10,R=14,n=labels.length,max=niceMax(Math.max(...series.flatMap(s=>s.vals)));
+  const X=i=>n===1?(L+W-R)/2:L+(W-L-R)*i/(n-1),Y=v=>T+(H-T-B)*(1-v/max),step=Math.max(1,Math.ceil(n/8));
+  let g='';
+  for(let k=0;k<=4;k++){const y=T+(H-T-B)*(1-k/4);g+=`<line class="grid" x1="${L}" x2="${W-R}" y1="${y}" y2="${y}"/><text x="${L-6}" y="${y+4}" text-anchor="end">${fmt(Math.round(max*k/4))}</text>`}
+  labels.forEach((lb,i)=>{if(i%step===0||i===n-1&&(n-1)%step>=step/2)g+=`<text x="${X(i)}" y="${H-B+16}" text-anchor="middle">${esc(lb)}</text>`});
+  g+=`<line class="ax" x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}"/>`;
+  for(const s of series){
+    if(n>1)g+=`<polyline class="ln${s.dash?' dash':''}" stroke="${s.col}" points="${s.vals.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ')}"/>`;
+    s.vals.forEach((v,i)=>{g+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="${n>16?3:4}" fill="${s.col}"><title>${esc(labels[i])} · ${esc(s.name)}: ${fmt(v)}</title></circle>`});
+  }
+  el.innerHTML=`<svg class="chart nofade" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${g}</svg>`;
+}
+function groupedBars(el,labels,series,label){
+  if(!series.some(s=>s.vals.some(v=>v>0))){el.innerHTML='<div class="empty">'+'Sin copias en este periodo.'+'</div>';return}
+  const W=720,H=240,L=48,B=30,T=10,R=8,n=labels.length,k=series.length,max=niceMax(Math.max(...series.flatMap(s=>s.vals)));
+  const gw=(W-L-R)/n,pad=Math.min(10,gw*.18),bw=Math.max(1.5,(gw-pad*2)/k),step=Math.max(1,Math.ceil(n/10));
+  let g='';
+  for(let j=0;j<=4;j++){const y=T+(H-T-B)*(1-j/4);g+=`<line class="grid" x1="${L}" x2="${W-R}" y1="${y}" y2="${y}"/><text x="${L-6}" y="${y+4}" text-anchor="end">${fmt(Math.round(max*j/4))}</text>`}
+  labels.forEach((lb,i)=>{
+    const x0=L+i*gw+pad;
+    series.forEach((s,j)=>{const v=s.vals[i];if(!v)return;const h=(H-T-B)*v/max;g+=`<rect class="gb" x="${(x0+j*bw).toFixed(1)}" y="${(H-B-h).toFixed(1)}" width="${Math.max(1,bw-1).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${s.col}"><title>${esc(lb)} · ${esc(s.name)}: ${fmt(v)}</title></rect>`});
+    if(i%step===0)g+=`<text x="${L+i*gw+gw/2}" y="${H-B+16}" text-anchor="middle">${esc(lb)}</text>`;
+  });
+  g+=`<line class="ax" x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}"/>`;
+  el.innerHTML=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${g}</svg>`;
+}
+const legend=items=>items.map(i=>`<span><span class="sw" style="background:${i.col}"></span>${esc(i.name)}</span>`).join('');
+async function loadTrends(){
+  const m=+$('#tmonths').value,tr=await api('/api/trends?months='+m);
+  const labels=tr.periods.map(k=>periodLabel(k,'month')),S=tr.series;
+  const ser=[{name:'Color',col:'var(--col)',vals:S.map(p=>p.color)},{name:'Blanco y negro',col:'var(--bn)',vals:S.map(p=>p.mono)}];
+  if(S.some(p=>p.unsplit>0))ser.push({name:'Sin desglose',col:'var(--uns)',dash:true,vals:S.map(p=>p.unsplit)});
+  const cur=S[S.length-1],prev=S.length>1?S[S.length-2]:null;
+  let d='';
+  if(prev&&prev.total>0){const c=Math.round(100*(cur.total-prev.total)/prev.total);d=`<span class="delta ${c>0?'up':c<0?'down':''}">${c>0?'▲ +':c<0?'▼ ':''}${c} %</span>`}
+  const avg=Math.round(S.reduce((a,p)=>a+p.total,0)/S.length);
+  $('#ttiles').innerHTML=`<div class="tile"><span class="mut">Este mes</span><b>${fmt(cur.total)}</b>${d}</div>`+(prev?`<div class="tile"><span class="mut">Mes anterior</span><b>${fmt(prev.total)}</b></div>`:'')+`<div class="tile"><span class="mut">Promedio mensual</span><b>${fmt(avg)}</b></div>`;
+  lineChart($('#tchart'),labels,ser,'Tendencia mensual de copias en color y blanco y negro');
+  $('#tlegend').innerHTML=legend(ser);
+  const ps=tr.printers.map((p,i)=>({name:p.printer,col:PCOL[i%PCOL.length],vals:p.series.map(x=>x.total)}));
+  groupedBars($('#tpchart'),labels,ps,'Copias mensuales por impresora');
+  $('#tplegend').innerHTML=legend(ps);
+}
+$('#tmonths').onchange=()=>loadTrends().catch(e=>toast(e.message));
 async function loadAlerts(){
   const[as,rs,ps]=await Promise.all([api('/api/alerts'),api('/api/alert-rules'),api('/api/printers')]);
   const nb=$('#nbadge');nb.hidden=!as.length;nb.textContent=as.length;nb.classList.toggle('crit',as.some(a=>a.severity==='critical'));
@@ -625,7 +701,7 @@ document.addEventListener('submit',async e=>{
   try{await api(`/api/printers/${f.dataset.id}/costs`,{method:'PUT',body:{costColor:val('c'),costMono:val('m')}});toast('Precio guardado');refresh()}catch(err){toast(err.message)}
 });
 $('#cmonth').onchange=()=>loadCosts().catch(e=>toast(e.message));
-async function refresh(){await loadSettings();await loadPrinters();await loadSummary();await loadStats().catch(()=>{});await loadCosts().catch(()=>{});await loadAlerts().catch(()=>{});await loadJobs().catch(()=>{})}
+async function refresh(){await loadSettings();await loadPrinters();await loadSummary();await loadStats().catch(()=>{});await loadTrends().catch(()=>{});await loadCosts().catch(()=>{});await loadAlerts().catch(()=>{});await loadJobs().catch(()=>{})}
 START.push(()=>loadNotify().catch(()=>{}));
 document.addEventListener('click',async e=>{
   const poll=e.target.dataset.poll,del=e.target.dataset.del;

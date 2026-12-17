@@ -116,6 +116,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/update", s.putUpdate)
 	mux.HandleFunc("POST /api/update/apply", s.applyUpdate)
 	mux.HandleFunc("GET /api/stats", s.stats)
+	mux.HandleFunc("GET /api/trends", s.trends)
 	mux.HandleFunc("GET /api/export.xlsx", s.exportXLSX)
 	if !s.Auth {
 		return jsonOnly(mux)
@@ -711,6 +712,26 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ok(w, summary.Aggregate(rows, group))
+}
+
+// trends devuelve la tendencia mensual (color vs B/N) y la serie de cada impresora (months=1..24, por defecto 12).
+func (s *Server) trends(w http.ResponseWriter, r *http.Request) {
+	n := 12
+	if v := r.URL.Query().Get("months"); v != "" {
+		var err error
+		if n, err = strconv.Atoi(v); err != nil || n < 1 || n > summary.MaxTrendMonths {
+			fail(w, 400, fmt.Sprintf("months debe estar entre 1 y %d", summary.MaxTrendMonths))
+			return
+		}
+	}
+	now := s.now()
+	from, to := summary.TrendRange(now, n)
+	rows, err := s.rowsWithCosts(from, to)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	ok(w, summary.BuildTrends(rows, now, n))
 }
 
 func (s *Server) exportXLSX(w http.ResponseWriter, r *http.Request) {

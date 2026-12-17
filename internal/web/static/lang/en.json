@@ -362,5 +362,17 @@
  "descarga no confiable": "untrusted download",
  "el programa extraído es demasiado grande": "the extracted program is too large",
  "el programa extraído está vacío": "the extracted program is empty",
- "Versión nueva disponible: {} (tienes la {})": "New version available: {} (you have {})"
+ "Versión nueva disponible: {} (tienes la {})": "New version available: {} (you have {})",
+ "Tendencia mensual": "Monthly trend",
+ "Meses a mostrar": "Months to show",
+ "Últimos 6 meses": "Last 6 months",
+ "Últimos 12 meses": "Last 12 months",
+ "Últimos 24 meses": "Last 24 months",
+ "Color vs blanco y negro": "Color vs black & white",
+ "Comparación mensual entre impresoras": "Monthly comparison between printers",
+ "Este mes": "This month",
+ "Mes anterior": "Previous month",
+ "Promedio mensual": "Monthly average",
+ "Tendencia mensual de copias en color y blanco y negro": "Monthly trend of color and black & white copies",
+ "Copias mensuales por impresora": "Monthly copies per printer"
 }

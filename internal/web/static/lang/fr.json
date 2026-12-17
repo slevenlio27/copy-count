@@ -362,5 +362,17 @@
  "descarga no confiable": "téléchargement non fiable",
  "el programa extraído es demasiado grande": "le programme extrait est trop volumineux",
  "el programa extraído está vacío": "le programme extrait est vide",
- "Versión nueva disponible: {} (tienes la {})": "Nouvelle version disponible : {} (vous avez la {})"
+ "Versión nueva disponible: {} (tienes la {})": "Nouvelle version disponible : {} (vous avez la {})",
+ "Tendencia mensual": "Tendance mensuelle",
+ "Meses a mostrar": "Mois à afficher",
+ "Últimos 6 meses": "6 derniers mois",
+ "Últimos 12 meses": "12 derniers mois",
+ "Últimos 24 meses": "24 derniers mois",
+ "Color vs blanco y negro": "Couleur vs noir et blanc",
+ "Comparación mensual entre impresoras": "Comparaison mensuelle entre imprimantes",
+ "Este mes": "Ce mois-ci",
+ "Mes anterior": "Mois précédent",
+ "Promedio mensual": "Moyenne mensuelle",
+ "Tendencia mensual de copias en color y blanco y negro": "Tendance mensuelle des copies en couleur et en noir et blanc",
+ "Copias mensuales por impresora": "Copies mensuelles par imprimante"
 }
