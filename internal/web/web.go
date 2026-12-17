@@ -72,7 +72,7 @@ func (s *Server) Handler() http.Handler {
 		s.Disc = discover.New()
 	}
 	sub, _ := fs.Sub(staticFS, "static")
-	mux.Handle("GET /", http.FileServer(http.FS(sub)))
+	mux.Handle("GET /", pwaHeaders(http.FileServer(http.FS(sub))))
 	mux.HandleFunc("GET /api/session", s.session)
 	mux.HandleFunc("POST /api/setup", s.setup)
 	mux.HandleFunc("POST /api/login", s.login)
@@ -106,6 +106,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/alert-rules", s.listRules)
 	mux.HandleFunc("POST /api/alert-rules", s.addRule)
 	mux.HandleFunc("DELETE /api/alert-rules/{id}", s.deleteRule)
+	mux.HandleFunc("GET /api/quotas", s.listQuotas)
+	mux.HandleFunc("POST /api/quotas", s.addQuota)
+	mux.HandleFunc("DELETE /api/quotas/{id}", s.deleteQuota)
 	mux.HandleFunc("GET /api/notifications", s.getNotify)
 	mux.HandleFunc("PUT /api/notifications", s.putNotify)
 	mux.HandleFunc("POST /api/notifications/send-now", s.sendNow)
@@ -122,6 +125,23 @@ func (s *Server) Handler() http.Handler {
 		return jsonOnly(mux)
 	}
 	return s.guard(jsonOnly(mux))
+}
+
+// pwaHeaders da a los archivos de la app instalable (PWA) los tipos y cabeceras
+// correctos sin depender del sistema: el manifiesto con su tipo MIME y el service
+// worker siempre revalidado, para que las actualizaciones lleguen.
+func pwaHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/manifest.webmanifest":
+			w.Header().Set("Content-Type", "application/manifest+json")
+		case "/sw.js":
+			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-cache")
+			w.Header().Set("Service-Worker-Allowed", "/")
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // jsonOnly rechaza escrituras que no sean JSON: evita que otra página web
@@ -607,6 +627,41 @@ func (s *Server) deleteRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.listRules(w, r)
+}
+
+func (s *Server) listQuotas(w http.ResponseWriter, r *http.Request) {
+	us, err := alerts.QuotaUsage(s.St, s.now())
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	ok(w, us)
+}
+
+func (s *Server) addQuota(w http.ResponseWriter, r *http.Request) {
+	var in store.Quota
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&in); err != nil {
+		fail(w, 400, "JSON inválido")
+		return
+	}
+	if _, err := s.St.AddQuota(in); err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	s.listQuotas(w, r)
+}
+
+func (s *Server) deleteQuota(w http.ResponseWriter, r *http.Request) {
+	id, good := pathID(r)
+	if !good {
+		fail(w, 400, "id inválido")
+		return
+	}
+	if err := s.St.DeleteQuota(id); err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	s.listQuotas(w, r)
 }
 
 // notifyView es la configuración sin la contraseña (solo se informa si existe).

@@ -2,10 +2,20 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#13181f">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#090c10">
+<meta name="application-name" content="Copy Count">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Copy Count">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <title>Copy Count</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2313181f'/%3E%3Crect x='4' y='9' width='7' height='14' rx='1.5' fill='%2300aeef'/%3E%3Crect x='12.5' y='9' width='7' height='14' rx='1.5' fill='%23e6007e'/%3E%3Crect x='21' y='9' width='7' height='14' rx='1.5' fill='%23f5c400'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+<link rel="alternate icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2313181f'/%3E%3Crect x='4' y='9' width='7' height='14' rx='1.5' fill='%2300aeef'/%3E%3Crect x='12.5' y='9' width='7' height='14' rx='1.5' fill='%23e6007e'/%3E%3Crect x='21' y='9' width='7' height='14' rx='1.5' fill='%23f5c400'/%3E%3C/svg%3E">
 <style>
 /* Copy Count: identidad de «contador». Los números van como cuentakilómetros; el color sale de los tóner. */
 :root{
@@ -17,7 +27,8 @@
   --r:12px;--ease:cubic-bezier(.2,.8,.2,1);
   --sans:"Avenir Next","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",sans-serif;
   --mono:ui-monospace,"SF Mono","Cascadia Mono","JetBrains Mono",Consolas,"Liberation Mono",monospace;
-  --nav-h:56px;
+  --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);
+  --nav-h:calc(56px + var(--safe-t));
 }
 @media(prefers-color-scheme:dark){:root{
   --bg:#0d1116;--card:#151b22;--fg:#e6ebf1;--mut:#97a3b3;--line:#252e39;--line2:#344050;
@@ -34,7 +45,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);pad
 .skip:focus{top:8px}
 
 /* ---- Barra superior fija ---- */
-.top{position:fixed;inset:0 0 auto 0;height:var(--nav-h);z-index:20;background:var(--nav);color:var(--nav-fg);display:flex;align-items:center;gap:20px;padding:0 20px;border-bottom:1px solid rgba(255,255,255,.07)}
+.top{position:fixed;inset:0 0 auto 0;height:var(--nav-h);z-index:20;background:var(--nav);color:var(--nav-fg);display:flex;align-items:center;gap:20px;padding:var(--safe-t) max(20px,var(--safe-r)) 0 max(20px,var(--safe-l));border-bottom:1px solid rgba(255,255,255,.07)}
 .brand{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;flex:none}
 .brand svg{width:30px;height:30px;flex:none}
 .brand b{font-size:16px;letter-spacing:.01em;font-weight:700}
@@ -43,7 +54,6 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);pad
 .tabs{position:relative;display:flex;gap:2px;height:100%;align-items:stretch;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
 .tabs::-webkit-scrollbar{display:none}
 .tabs a{position:relative;display:flex;align-items:center;gap:7px;padding:0 13px;color:var(--nav-mut);text-decoration:none;font-weight:550;font-size:14.5px;white-space:nowrap;transition:color .15s}
-.tabs a:hover{color:var(--nav-fg)}
 .tabs a[aria-current=page]{color:#fff}
 .tabs a:focus-visible{outline-offset:-3px;outline-color:#4cc3e6}
 .ind{position:absolute;bottom:0;left:0;height:3px;border-radius:3px 3px 0 0;background:linear-gradient(90deg,#00aeef 0 33.3%,#e6007e 33.3% 66.6%,#f5c400 66.6%);transform:translateX(0);width:0;transition:transform .35s var(--ease),width .35s var(--ease);pointer-events:none}
@@ -54,10 +64,9 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);pad
 .top select,.top button{background:rgba(255,255,255,.08);color:var(--nav-fg);border:1px solid rgba(255,255,255,.14);padding:5px 9px;font-size:13.5px}
 .top select option{color:#13181f;background:#fff}
 .top button,.top button.sec{background:rgba(255,255,255,.08);color:var(--nav-fg);font-weight:500;white-space:nowrap}
-.top button:hover{background:rgba(255,255,255,.16)}
 @media(max-width:820px){
-  :root{--nav-h:100px}
-  .top{flex-wrap:wrap;align-content:flex-start;gap:0 12px;padding:0 12px}
+  :root{--nav-h:calc(100px + var(--safe-t))}
+  .top{flex-wrap:wrap;align-content:flex-start;gap:0 12px;padding:var(--safe-t) max(12px,var(--safe-r)) 0 max(12px,var(--safe-l))}
   .brand{height:50px}
   .tools{margin-left:auto;height:50px}
   .top{display:grid;grid-template-columns:minmax(0,1fr) auto}
@@ -66,7 +75,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);pad
 }
 @media(max-width:460px){.brand b{display:none}}
 
-main{max-width:1040px;margin:0 auto;padding:20px 20px 64px}
+main{max-width:1040px;margin:0 auto;padding:20px max(20px,var(--safe-r)) calc(64px + var(--safe-b)) max(20px,var(--safe-l))}
 .view{animation:in .28s var(--ease)}
 @keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
@@ -85,17 +94,13 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
 label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:3px}
 input,select,button,textarea{font:inherit;padding:7px 10px;border:1px solid var(--line2);border-radius:8px;background:var(--bg);color:var(--fg);transition:border-color .15s,background .15s,transform .1s,box-shadow .15s}
-input:hover,select:hover,textarea:hover{border-color:var(--mut)}
 input:focus,select:focus,textarea:focus{border-color:var(--acc);outline:none;box-shadow:0 0 0 3px var(--acc-soft)}
 input[type=checkbox]{accent-color:var(--acc);width:16px;height:16px;padding:0}
 button{cursor:pointer;background:var(--acc);color:var(--on);border-color:transparent;font-weight:600}
-button:hover{filter:brightness(1.08)}
 button:active{transform:scale(.97)}
 button:disabled{opacity:.55;cursor:progress}
 button.sec{background:transparent;color:var(--fg);border-color:var(--line2);font-weight:500}
-button.sec:hover{background:var(--bg);filter:none}
 button.del{background:transparent;color:var(--err);border-color:var(--line2);font-weight:500}
-button.del:hover{background:var(--bg);filter:none}
 details summary{cursor:pointer;font-weight:600;padding:4px 0}
 details[open] summary{margin-bottom:6px}
 code{font-family:var(--mono);font-size:.92em}
@@ -142,7 +147,6 @@ body:not([data-v=resumen]):not([data-v=alertas]) #alertbar{display:none}
 .chart .grid{stroke:var(--line)}
 .chart .ax{stroke:var(--mut)}
 .chart rect{transition:opacity .15s}
-.chart:hover rect{opacity:.55}.chart rect:hover{opacity:1}
 .cwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .cwrap .chart{min-width:540px}
 .chart .ln{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
@@ -164,7 +168,6 @@ body:not([data-v=resumen]):not([data-v=alertas]) #alertbar{display:none}
 /* Impresoras como fichas */
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:12px}
 .pc{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--bg);display:flex;flex-direction:column;gap:4px;transition:border-color .15s,transform .2s var(--ease)}
-.pc:hover{border-color:var(--line2)}
 .pc .h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 .pc .h strong{font-size:16px}
 .pc form.manual{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
@@ -174,6 +177,23 @@ body:not([data-v=resumen]):not([data-v=alertas]) #alertbar{display:none}
 .pc .cnt{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:22px;font-weight:600;margin-top:4px}
 .pc .cnt small{font-family:var(--sans);font-size:13px;font-weight:500}
 @media(max-width:560px){main{padding:14px 12px 48px}section{padding:16px 14px}.hero{grid-template-columns:1fr 1fr}.stat.big{grid-column:1/-1}.sup .bar{flex-basis:90px}}
+/* hover solo con puntero preciso: en táctil se quedaría «pegado» tras tocar */
+@media(hover:hover) and (pointer:fine){
+.tabs a:hover{color:var(--nav-fg)}
+.top button:hover{background:rgba(255,255,255,.16)}
+input:hover,select:hover,textarea:hover{border-color:var(--mut)}
+button:hover{filter:brightness(1.08)}
+button.sec:hover{background:var(--bg);filter:none}
+button.del:hover{background:var(--bg);filter:none}
+.chart:hover rect{opacity:.55}.chart rect:hover{opacity:1}
+.pc:hover{border-color:var(--line2)}
+}
+/* ---- Comportamiento de app instalada (móvil) ---- */
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overscroll-behavior-y:none}
+button,a,select,summary,[role=button]{touch-action:manipulation}
+button,.tabs a,.brand{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+@media(pointer:coarse){input,select,textarea{font-size:16px}}
+@media(display-mode:standalone){body{-webkit-user-select:none;user-select:none}main,table,input,textarea{-webkit-user-select:text;user-select:text}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -314,12 +334,25 @@ body:not([data-v=resumen]):not([data-v=alertas]) #alertbar{display:none}
   <p class="mut" style="margin-top:0">Avisa cuando una impresora llega al 80 % de un límite de copias, lo supera, o deja de responder por SNMP más de 3 horas.</p>
   <form id="ruleform" class="row">
     <label>Impresora <select name="printerId" id="rprinter"></select></label>
-    <label>Medida <select name="metric"><option value="total">Copias (total)</option><option value="color">Copias a color</option></select></label>
+    <label>Medida <select name="metric"><option value="total">Copias (total)</option><option value="color">Copias a color</option><option value="mono">Copias en blanco y negro</option></select></label>
     <label>Periodo <select name="period"><option value="day">Por día</option><option value="month">Por mes</option></select></label>
     <label>Límite <input name="limit" type="number" min="1" required style="width:110px"></label>
     <button>Agregar límite</button>
   </form>
   <div id="rules" class="tw" style="margin-top:8px"></div>
+</section>
+<section>
+  <h2>Cuotas por usuario o departamento</h2>
+  <p class="mut" style="margin-top:0">Tope de páginas impresas por una persona o un departamento. Avisa al llegar al 80 % y al alcanzarlo. Cuenta las páginas de los trabajos importados (reportes de impresión); esos registros no distinguen color de blanco y negro, así que para topes por color usa los límites por impresora de arriba.</p>
+  <form id="quotaform" class="row">
+    <label>Aplica a <select name="scope"><option value="user">Usuario</option><option value="department">Departamento</option></select></label>
+    <label>Nombre <input name="name" list="quotanames" maxlength="60" required style="width:170px"></label>
+    <datalist id="quotanames"></datalist>
+    <label>Periodo <select name="period"><option value="day">Por día</option><option value="month">Por mes</option></select></label>
+    <label>Tope (páginas) <input name="limit" type="number" min="1" required style="width:110px"></label>
+    <button>Agregar cuota</button>
+  </form>
+  <div id="quotas" class="tw" style="margin-top:8px"></div>
 </section>
 </div>
 
@@ -451,6 +484,7 @@ body:not([data-v=resumen]):not([data-v=alertas]) #alertbar{display:none}
 </main>
 <div id="msg" role="status" aria-live="polite"></div>
 <script src="/i18n.js"></script>
+<script>if("serviceWorker"in navigator&&window.isSecureContext)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}))</script>
 <script>
 const $=s=>document.querySelector(s);
 const fmt=v=>v==null?'—':v.toLocaleString(I18N.locale);
@@ -621,14 +655,24 @@ async function loadTrends(){
   $('#tplegend').innerHTML=legend(ps);
 }
 $('#tmonths').onchange=()=>loadTrends().catch(e=>toast(e.message));
+async function loadQuotas(){
+  const[qs,us]=await Promise.all([api('/api/quotas'),api('/api/jobs/users')]);
+  $('#quotanames').innerHTML=[...new Set(us.flatMap(u=>[u.user,u.dept]).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('');
+  $('#quotas').innerHTML=qs.length?'<table><tr><th>Aplica a</th><th>Nombre</th><th>Periodo</th><th class="n">Usadas</th><th class="n">Tope</th><th></th></tr>'+qs.map(q=>`<tr><td>${q.scope==='user'?'Usuario':'Departamento'}</td><td>${esc(q.name)}</td><td>${q.period==='day'?'Por día':'Por mes'}</td><td class="n">${fmt(q.used)}</td><td class="n">${fmt(q.limit)}</td><td><button class="del" data-delquota="${q.id}">Quitar</button></td></tr>`).join('')+'</table>':'<div class="empty">Aún no hay cuotas.</div>';
+}
+$('#quotaform').onsubmit=async e=>{e.preventDefault();const f=e.target;
+  try{await api('/api/quotas',{method:'POST',body:{scope:f.scope.value,name:f.name.value,period:f.period.value,limit:+f.limit.value}});f.limit.value='';f.name.value='';toast('Cuota agregada');refresh()}catch(err){toast(err.message)}};
+document.addEventListener('click',async e=>{const id=e.target.dataset.delquota;if(!id)return;
+  try{await api('/api/quotas/'+id,{method:'DELETE'});refresh()}catch(err){toast(err.message)}});
 async function loadAlerts(){
+  loadQuotas().catch(e=>toast(e.message));
   const[as,rs,ps]=await Promise.all([api('/api/alerts'),api('/api/alert-rules'),api('/api/printers')]);
   const nb=$('#nbadge');nb.hidden=!as.length;nb.textContent=as.length;nb.classList.toggle('crit',as.some(a=>a.severity==='critical'));
   $('#alertbar').innerHTML=as.map(a=>`<div class="alert ${a.severity}"><strong>${a.severity==='critical'?'⚠ ':''}${esc(a.message)}</strong></div>`).join('');
   const sel=$('#rprinter'),cur=sel.value;
   sel.innerHTML='<option value="0">Cada impresora</option>'+ps.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');sel.value=cur||'0';
   const name=id=>id===0?'Cada impresora':(ps.find(p=>p.id===id)||{}).name||'#'+id;
-  $('#rules').innerHTML=rs.length?'<table><tr><th>Impresora</th><th>Medida</th><th>Periodo</th><th class="n">Límite</th><th></th></tr>'+rs.map(r=>`<tr><td>${esc(name(r.printerId))}</td><td>${r.metric==='color'?'Color':'Total'}</td><td>${r.period==='day'?'Por día':'Por mes'}</td><td class="n">${fmt(r.limit)}</td><td><button class="del" data-delrule="${r.id}">Quitar</button></td></tr>`).join('')+'</table>':'<div class="empty">Aún no hay límites.</div>';
+  $('#rules').innerHTML=rs.length?'<table><tr><th>Impresora</th><th>Medida</th><th>Periodo</th><th class="n">Límite</th><th></th></tr>'+rs.map(r=>`<tr><td>${esc(name(r.printerId))}</td><td>${{color:'Color',mono:'Blanco y negro'}[r.metric]||'Total'}</td><td>${r.period==='day'?'Por día':'Por mes'}</td><td class="n">${fmt(r.limit)}</td><td><button class="del" data-delrule="${r.id}">Quitar</button></td></tr>`).join('')+'</table>':'<div class="empty">Aún no hay límites.</div>';
 }
 $('#ruleform').onsubmit=async e=>{e.preventDefault();const f=e.target;
   try{await api('/api/alert-rules',{method:'POST',body:{printerId:+f.printerId.value,metric:f.metric.value,period:f.period.value,limit:+f.limit.value}});f.limit.value='';toast('Límite agregado');refresh()}catch(err){toast(err.message)}};

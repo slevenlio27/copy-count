@@ -374,5 +374,15 @@
  "Mes anterior": "Mois précédent",
  "Promedio mensual": "Moyenne mensuelle",
  "Tendencia mensual de copias en color y blanco y negro": "Tendance mensuelle des copies en couleur et en noir et blanc",
- "Copias mensuales por impresora": "Copies mensuelles par imprimante"
+ "Copias mensuales por impresora": "Copies mensuelles par imprimante",
+ "Cuotas por usuario o departamento": "Quotas par utilisateur ou service",
+ "Tope de páginas impresas por una persona o un departamento. Avisa al llegar al 80 % y al alcanzarlo. Cuenta las páginas de los trabajos importados (reportes de impresión); esos registros no distinguen color de blanco y negro, así que para topes por color usa los límites por impresora de arriba.": "Plafond de pages imprimées par une personne ou un service. Avertit à 80 % et à l'atteinte du plafond. Compte les pages des travaux importés (rapports d'impression) ; ces journaux ne distinguent pas couleur et noir et blanc, donc pour des plafonds en couleur utilisez les limites par imprimante ci-dessus.",
+ "Aplica a": "S'applique à",
+ "Tope (páginas)": "Plafond (pages)",
+ "Agregar cuota": "Ajouter un quota",
+ "Usadas": "Utilisées",
+ "Tope": "Plafond",
+ "Aún no hay cuotas.": "Aucun quota pour le moment.",
+ "Cuota agregada": "Quota ajouté",
+ "Copias en blanco y negro": "Copies en noir et blanc"
 }

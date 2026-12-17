@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -471,5 +472,29 @@ func TestBackupAndRestoreAPI(t *testing.T) {
 	}
 	if _, err := os.Stat(store.PendingRestorePath(dbp)); err == nil {
 		t.Fatal("debe cancelarse")
+	}
+}
+
+func TestQuotasAPI(t *testing.T) {
+	st, _ := store.Open(":memory:")
+	defer st.Close()
+	h := (&Server{St: st}).Handler()
+	if w := do(t, h, "POST", "/api/quotas", map[string]any{"scope": "user", "name": "Ana", "period": "day", "limit": 0}); w.Code != 400 {
+		t.Fatalf("límite 0 debe rechazarse: %d", w.Code)
+	}
+	w := do(t, h, "POST", "/api/quotas", map[string]any{"scope": "department", "name": "Ventas", "period": "month", "limit": 200})
+	if w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	var us []map[string]any
+	json.Unmarshal(w.Body.Bytes(), &us)
+	if len(us) != 1 || us[0]["name"] != "Ventas" || us[0]["used"].(float64) != 0 {
+		t.Fatalf("%v", us)
+	}
+	id := int(us[0]["id"].(float64))
+	do(t, h, "DELETE", "/api/quotas/"+strconv.Itoa(id), nil)
+	json.Unmarshal(do(t, h, "GET", "/api/quotas", nil).Body.Bytes(), &us)
+	if len(us) != 0 {
+		t.Fatalf("%v", us)
 	}
 }
