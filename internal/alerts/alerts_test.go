@@ -110,3 +110,69 @@ func TestSupplyAlerts(t *testing.T) {
 		t.Fatalf("al quitar la impresora se borran sus consumibles: %+v", sup)
 	}
 }
+
+func TestQuotas(t *testing.T) {
+	st, _ := store.Open(":memory:")
+	defer st.Close()
+	now := time.Date(2026, 3, 15, 12, 0, 0, 0, time.UTC)
+	st.AddPrintJobs([]store.PrintJob{
+		{TS: now.Add(-time.Hour).Unix(), User: "Ana", Printer: "P", Pages: 85, Source: "t", Ref: "1"},
+		{TS: now.Add(-48 * time.Hour).Unix(), User: "ana", Printer: "P", Pages: 30, Source: "t", Ref: "2"},
+		{TS: now.AddDate(0, -1, 0).Unix(), User: "Ana", Printer: "P", Pages: 999, Source: "t", Ref: "3"},
+		{TS: now.Add(-time.Hour).Unix(), User: "Luis", Printer: "P", Pages: 10, Source: "t", Ref: "4"},
+	})
+	st.SetUserDept("Ana", "Ventas")
+	st.SetUserDept("Luis", "Ventas")
+	for _, q := range []store.Quota{
+		{Scope: "user", Name: "Ana", Period: "day", Limit: 100},            // 85 hoy -> aviso
+		{Scope: "user", Name: "ana", Period: "month", Limit: 100},          // 85+30 -> crítico
+		{Scope: "department", Name: "Ventas", Period: "month", Limit: 500}, // 95 -> nada
+	} {
+		if _, err := st.AddQuota(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	as, err := Evaluate(st, now)
+	if err != nil || len(as) != 2 {
+		t.Fatalf("%+v %v", as, err)
+	}
+	if as[0].Severity != "critical" || as[0].Kind != "quota" || as[0].Value != 115 || as[1].Severity != "warning" || as[1].Value != 85 {
+		t.Fatalf("%+v", as)
+	}
+	us, _ := QuotaUsage(st, now)
+	if len(us) != 3 || us[2].Used != 95 {
+		t.Fatalf("%+v", us)
+	}
+}
+
+func TestQuotaValidation(t *testing.T) {
+	st, _ := store.Open(":memory:")
+	defer st.Close()
+	for _, bad := range []store.Quota{
+		{Scope: "x", Name: "a", Period: "day", Limit: 1}, {Scope: "user", Period: "day", Limit: 1},
+		{Scope: "user", Name: "a", Period: "week", Limit: 1}, {Scope: "user", Name: "a", Period: "day"},
+	} {
+		if _, err := st.AddQuota(bad); err == nil {
+			t.Errorf("%+v debía rechazarse", bad)
+		}
+	}
+	id, err := st.AddQuota(store.Quota{Scope: "user", Name: " a ", Period: "day", Limit: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if qs, _ := st.Quotas(); len(qs) != 1 || qs[0].Name != "a" {
+		t.Fatalf("%+v", qs)
+	}
+	st.DeleteQuota(id)
+	if qs, _ := st.Quotas(); len(qs) != 0 {
+		t.Fatalf("%+v", qs)
+	}
+}
+
+func TestMonoRule(t *testing.T) {
+	st, _ := store.Open(":memory:")
+	defer st.Close()
+	if _, err := st.AddAlertRule(store.AlertRule{Metric: "mono", Period: "day", Limit: 5}); err != nil {
+		t.Fatal(err)
+	}
+}

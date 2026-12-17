@@ -286,12 +286,25 @@ body:not([data-v=resumen]):not([data-v=alertas]) #alertbar{display:none}
   <p class="mut" style="margin-top:0">Avisa cuando una impresora llega al 80 % de un límite de copias, lo supera, o deja de responder por SNMP más de 3 horas.</p>
   <form id="ruleform" class="row">
     <label>Impresora <select name="printerId" id="rprinter"></select></label>
-    <label>Medida <select name="metric"><option value="total">Copias (total)</option><option value="color">Copias a color</option></select></label>
+    <label>Medida <select name="metric"><option value="total">Copias (total)</option><option value="color">Copias a color</option><option value="mono">Copias en blanco y negro</option></select></label>
     <label>Periodo <select name="period"><option value="day">Por día</option><option value="month">Por mes</option></select></label>
     <label>Límite <input name="limit" type="number" min="1" required style="width:110px"></label>
     <button>Agregar límite</button>
   </form>
   <div id="rules" class="tw" style="margin-top:8px"></div>
+</section>
+<section>
+  <h2>Cuotas por usuario o departamento</h2>
+  <p class="mut" style="margin-top:0">Tope de páginas impresas por una persona o un departamento. Avisa al llegar al 80 % y al alcanzarlo. Cuenta las páginas de los trabajos importados (reportes de impresión); esos registros no distinguen color de blanco y negro, así que para topes por color usa los límites por impresora de arriba.</p>
+  <form id="quotaform" class="row">
+    <label>Aplica a <select name="scope"><option value="user">Usuario</option><option value="department">Departamento</option></select></label>
+    <label>Nombre <input name="name" list="quotanames" maxlength="60" required style="width:170px"></label>
+    <datalist id="quotanames"></datalist>
+    <label>Periodo <select name="period"><option value="day">Por día</option><option value="month">Por mes</option></select></label>
+    <label>Tope (páginas) <input name="limit" type="number" min="1" required style="width:110px"></label>
+    <button>Agregar cuota</button>
+  </form>
+  <div id="quotas" class="tw" style="margin-top:8px"></div>
 </section>
 </div>
 
@@ -545,14 +558,24 @@ async function loadStats(){
   hBars($('#spchart'),st.byPrinter.map(p=>({...p,label:p.printer})));
 }
 $('#srange').onchange=$('#sgroup').onchange=()=>loadStats().catch(e=>toast(e.message));
+async function loadQuotas(){
+  const[qs,us]=await Promise.all([api('/api/quotas'),api('/api/jobs/users')]);
+  $('#quotanames').innerHTML=[...new Set(us.flatMap(u=>[u.user,u.dept]).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('');
+  $('#quotas').innerHTML=qs.length?'<table><tr><th>Aplica a</th><th>Nombre</th><th>Periodo</th><th class="n">Usadas</th><th class="n">Tope</th><th></th></tr>'+qs.map(q=>`<tr><td>${q.scope==='user'?'Usuario':'Departamento'}</td><td>${esc(q.name)}</td><td>${q.period==='day'?'Por día':'Por mes'}</td><td class="n">${fmt(q.used)}</td><td class="n">${fmt(q.limit)}</td><td><button class="del" data-delquota="${q.id}">Quitar</button></td></tr>`).join('')+'</table>':'<div class="empty">Aún no hay cuotas.</div>';
+}
+$('#quotaform').onsubmit=async e=>{e.preventDefault();const f=e.target;
+  try{await api('/api/quotas',{method:'POST',body:{scope:f.scope.value,name:f.name.value,period:f.period.value,limit:+f.limit.value}});f.limit.value='';f.name.value='';toast('Cuota agregada');refresh()}catch(err){toast(err.message)}};
+document.addEventListener('click',async e=>{const id=e.target.dataset.delquota;if(!id)return;
+  try{await api('/api/quotas/'+id,{method:'DELETE'});refresh()}catch(err){toast(err.message)}});
 async function loadAlerts(){
+  loadQuotas().catch(e=>toast(e.message));
   const[as,rs,ps]=await Promise.all([api('/api/alerts'),api('/api/alert-rules'),api('/api/printers')]);
   const nb=$('#nbadge');nb.hidden=!as.length;nb.textContent=as.length;nb.classList.toggle('crit',as.some(a=>a.severity==='critical'));
   $('#alertbar').innerHTML=as.map(a=>`<div class="alert ${a.severity}"><strong>${a.severity==='critical'?'⚠ ':''}${esc(a.message)}</strong></div>`).join('');
   const sel=$('#rprinter'),cur=sel.value;
   sel.innerHTML='<option value="0">Cada impresora</option>'+ps.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');sel.value=cur||'0';
   const name=id=>id===0?'Cada impresora':(ps.find(p=>p.id===id)||{}).name||'#'+id;
-  $('#rules').innerHTML=rs.length?'<table><tr><th>Impresora</th><th>Medida</th><th>Periodo</th><th class="n">Límite</th><th></th></tr>'+rs.map(r=>`<tr><td>${esc(name(r.printerId))}</td><td>${r.metric==='color'?'Color':'Total'}</td><td>${r.period==='day'?'Por día':'Por mes'}</td><td class="n">${fmt(r.limit)}</td><td><button class="del" data-delrule="${r.id}">Quitar</button></td></tr>`).join('')+'</table>':'<div class="empty">Aún no hay límites.</div>';
+  $('#rules').innerHTML=rs.length?'<table><tr><th>Impresora</th><th>Medida</th><th>Periodo</th><th class="n">Límite</th><th></th></tr>'+rs.map(r=>`<tr><td>${esc(name(r.printerId))}</td><td>${{color:'Color',mono:'Blanco y negro'}[r.metric]||'Total'}</td><td>${r.period==='day'?'Por día':'Por mes'}</td><td class="n">${fmt(r.limit)}</td><td><button class="del" data-delrule="${r.id}">Quitar</button></td></tr>`).join('')+'</table>':'<div class="empty">Aún no hay límites.</div>';
 }
 $('#ruleform').onsubmit=async e=>{e.preventDefault();const f=e.target;
   try{await api('/api/alert-rules',{method:'POST',body:{printerId:+f.printerId.value,metric:f.metric.value,period:f.period.value,limit:+f.limit.value}});f.limit.value='';toast('Límite agregado');refresh()}catch(err){toast(err.message)}};
