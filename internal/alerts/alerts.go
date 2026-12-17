@@ -27,7 +27,7 @@ const (
 
 // Alert es un aviso activo.
 type Alert struct {
-	Kind      string `json:"kind"`          // "limit", "offline" o "supply"
+	Kind      string `json:"kind"`          // "limit", "quota", "supply" u "offline"
 	Key       string `json:"key,omitempty"` // identifica el consumible (solo "supply")
 	Severity  string `json:"severity"`      // "warning" o "critical"
 	PrinterID int64  `json:"printerId"`
@@ -92,8 +92,11 @@ func Evaluate(st *store.Store, now time.Time) ([]Alert, error) {
 				continue
 			}
 			v := row.Total
-			if r.Metric == "color" {
+			switch r.Metric {
+			case "color":
 				v = row.Color
+			case "mono":
+				v = row.Mono
 			}
 			if v != nil {
 				used[row.PrinterID] += *v
@@ -106,6 +109,15 @@ func Evaluate(st *store.Store, now time.Time) ([]Alert, error) {
 			if a, ok := limitAlert(p, r, used[p.ID]); ok {
 				out = append(out, a)
 			}
+		}
+	}
+	qa, err := QuotaUsage(st, now)
+	if err != nil {
+		return nil, err
+	}
+	for _, u := range qa {
+		if a, ok := quotaAlert(u); ok {
+			out = append(out, a)
 		}
 	}
 	// críticos primero, conservando el orden dentro de cada grupo
@@ -168,7 +180,7 @@ func limitAlert(p store.Printer, r store.AlertRule, used int64) (Alert, bool) {
 	if float64(used) < WarnRatio*float64(r.Limit) {
 		return Alert{}, false
 	}
-	what := map[string]string{"total": "copias", "color": "copias a color"}[r.Metric]
+	what := map[string]string{"total": "copias", "color": "copias a color", "mono": "copias en blanco y negro"}[r.Metric]
 	per := map[string]string{"day": "hoy", "month": "este mes"}[r.Period]
 	a := Alert{Kind: "limit", PrinterID: p.ID, Printer: p.Name, Value: used, Limit: r.Limit}
 	if used >= r.Limit {

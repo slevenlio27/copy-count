@@ -392,5 +392,15 @@
  "activa el webhook primero": "ative o webhook primeiro",
  "activa el correo primero": "ative o e-mail primeiro",
  "no hay ningún canal activado": "nenhum canal está ativado",
- "activa y guarda el correo en «Correo y exportes programados» para usar este canal": "ative e guarde o e-mail em «E-mail e exportações programadas» para usar este canal"
+ "activa y guarda el correo en «Correo y exportes programados» para usar este canal": "ative e guarde o e-mail em «E-mail e exportações programadas» para usar este canal",
+ "Cuotas por usuario o departamento": "Cotas por usuário ou departamento",
+ "Tope de páginas impresas por una persona o un departamento. Avisa al llegar al 80 % y al alcanzarlo. Cuenta las páginas de los trabajos importados (reportes de impresión); esos registros no distinguen color de blanco y negro, así que para topes por color usa los límites por impresora de arriba.": "Limite de páginas impressas por uma pessoa ou departamento. Avisa ao chegar a 80 % e ao atingi-lo. Conta as páginas dos trabalhos importados (relatórios de impressão); esses registros não distinguem cor de preto e branco, então para limites de cor use os limites por impressora acima.",
+ "Aplica a": "Aplica-se a",
+ "Tope (páginas)": "Limite (páginas)",
+ "Agregar cuota": "Adicionar cota",
+ "Usadas": "Usadas",
+ "Tope": "Limite",
+ "Aún no hay cuotas.": "Ainda não há cotas.",
+ "Cuota agregada": "Cota adicionada",
+ "Copias en blanco y negro": "Cópias em preto e branco"
 }

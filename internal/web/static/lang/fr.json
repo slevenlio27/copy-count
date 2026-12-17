@@ -392,5 +392,15 @@
  "activa el webhook primero": "activez d'abord le webhook",
  "activa el correo primero": "activez d'abord l'e-mail",
  "no hay ningún canal activado": "aucun canal n'est activé",
- "activa y guarda el correo en «Correo y exportes programados» para usar este canal": "activez et enregistrez l'e-mail dans « E-mail et exports programmés » pour utiliser ce canal"
+ "activa y guarda el correo en «Correo y exportes programados» para usar este canal": "activez et enregistrez l'e-mail dans « E-mail et exports programmés » pour utiliser ce canal",
+ "Cuotas por usuario o departamento": "Quotas par utilisateur ou service",
+ "Tope de páginas impresas por una persona o un departamento. Avisa al llegar al 80 % y al alcanzarlo. Cuenta las páginas de los trabajos importados (reportes de impresión); esos registros no distinguen color de blanco y negro, así que para topes por color usa los límites por impresora de arriba.": "Plafond de pages imprimées par une personne ou un service. Avertit à 80 % et à l'atteinte du plafond. Compte les pages des travaux importés (rapports d'impression) ; ces journaux ne distinguent pas couleur et noir et blanc, donc pour des plafonds en couleur utilisez les limites par imprimante ci-dessus.",
+ "Aplica a": "S'applique à",
+ "Tope (páginas)": "Plafond (pages)",
+ "Agregar cuota": "Ajouter un quota",
+ "Usadas": "Utilisées",
+ "Tope": "Plafond",
+ "Aún no hay cuotas.": "Aucun quota pour le moment.",
+ "Cuota agregada": "Quota ajouté",
+ "Copias en blanco y negro": "Copies en noir et blanc"
 }

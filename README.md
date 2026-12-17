@@ -73,6 +73,7 @@ Agradecemos ayuda con código, documentación y, sobre todo, con la **compatibil
 
 - [Guía de usuario](docs/guia-usuario.md)
 - [Cómo conectar tu impresora](docs/impresoras.md)
+- [Usar el panel desde el celular (app instalable)](docs/acceso-movil.md)
 - [Compatibilidad de impresoras](docs/compatibilidad.md)
 - [Perfiles de la comunidad (generar y compartir)](docs/perfiles-comunitarios.md)
 - [Contribuir](CONTRIBUTING.md)
