@@ -23,6 +23,7 @@ import (
 	"github.com/slevenlio27/copy-count/internal/poller"
 	"github.com/slevenlio27/copy-count/internal/printlog"
 	"github.com/slevenlio27/copy-count/internal/profiles"
+	"github.com/slevenlio27/copy-count/internal/push"
 	"github.com/slevenlio27/copy-count/internal/snmpclient"
 	"github.com/slevenlio27/copy-count/internal/store"
 	"github.com/slevenlio27/copy-count/internal/summary"
@@ -42,6 +43,8 @@ type Server struct {
 	Now  func() time.Time
 	Disc Discoverer    // nil: se crea el buscador estándar
 	Send notify.Sender // nil: SMTP real
+	// TelegramAPI cambia la dirección de la API de Telegram (pruebas); vacío: la real.
+	TelegramAPI string
 	// Auth activa el control de acceso (usuarios, sesiones, validación de Host y
 	// Origin). Si es false el panel queda abierto (pruebas).
 	Auth bool
@@ -109,6 +112,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/notifications", s.getNotify)
 	mux.HandleFunc("PUT /api/notifications", s.putNotify)
 	mux.HandleFunc("POST /api/notifications/send-now", s.sendNow)
+	mux.HandleFunc("GET /api/push", s.getPush)
+	mux.HandleFunc("PUT /api/push", s.putPush)
+	mux.HandleFunc("POST /api/push/test", s.testPush)
 	mux.HandleFunc("GET /api/backup", s.downloadBackup)
 	mux.HandleFunc("POST /api/restore", s.uploadRestore)
 	mux.HandleFunc("DELETE /api/restore", s.cancelRestore)
@@ -654,6 +660,91 @@ func (s *Server) putNotify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.getNotify(w, r)
+}
+
+// pushView es la configuración de avisos sin los secretos (solo se informa si existen).
+type pushView struct {
+	push.Config
+	TelegramTokenSet bool `json:"telegramTokenSet"`
+	WebhookSecretSet bool `json:"webhookSecretSet"`
+}
+
+func (s *Server) getPush(w http.ResponseWriter, r *http.Request) {
+	c, err := push.Load(s.St)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	v := pushView{Config: c, TelegramTokenSet: c.TelegramToken != "", WebhookSecretSet: c.WebhookSecret != ""}
+	v.TelegramToken, v.WebhookSecret = "", ""
+	ok(w, v)
+}
+
+// mergePush completa con lo guardado los secretos que el cliente deja vacíos.
+func mergePush(in, old push.Config) push.Config {
+	if in.TelegramToken == "" {
+		in.TelegramToken = old.TelegramToken
+	}
+	if in.WebhookSecret == "" {
+		in.WebhookSecret = old.WebhookSecret
+	}
+	return in
+}
+
+func (s *Server) readPush(w http.ResponseWriter, r *http.Request, v any) (push.Config, bool) {
+	old, err := push.Load(s.St)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return old, false
+	}
+	var in struct {
+		push.Config
+		ClearToken  bool   `json:"clearToken"`
+		ClearSecret bool   `json:"clearSecret"`
+		Channel     string `json:"channel"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<14)).Decode(&in); err != nil {
+		fail(w, 400, "JSON inválido")
+		return old, false
+	}
+	c := mergePush(in.Config, old)
+	if in.ClearToken {
+		c.TelegramToken = ""
+	}
+	if in.ClearSecret {
+		c.WebhookSecret = ""
+	}
+	if p, isStr := v.(*string); isStr {
+		*p = in.Channel
+	}
+	return c, true
+}
+
+func (s *Server) putPush(w http.ResponseWriter, r *http.Request) {
+	c, good := s.readPush(w, r, nil)
+	if !good {
+		return
+	}
+	if err := push.Save(s.St, c); err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	s.getPush(w, r)
+}
+
+// testPush envía un mensaje de prueba con los ajustes del formulario (sin guardarlos).
+func (s *Server) testPush(w http.ResponseWriter, r *http.Request) {
+	var channel string
+	c, good := s.readPush(w, r, &channel)
+	if !good {
+		return
+	}
+	n := &push.Notifier{St: s.St, Mail: s.Send, TelegramAPI: s.TelegramAPI}
+	if err := n.Test(c, channel); err != nil {
+		fail(w, 502, err.Error())
+		return
+	}
+	ok(w, map[string]bool{"ok": true})
 }
 
 // sendNow envía ahora el resumen de hoy a los destinatarios configurados.
