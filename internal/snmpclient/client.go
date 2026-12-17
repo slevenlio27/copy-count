@@ -174,6 +174,9 @@ func pollVersion(p store.Printer, host string, port uint16, timeout time.Duratio
 		}
 		*it.dst = num(v)
 	}
+	if answered && (c.Color == nil && c.Mono == nil) {
+		c.readBlob(p, get)
+	}
 	if !answered {
 		return nil, fmt.Errorf("%w de %s (SNMP %s, %d intentos de %s): %v", errNoResponse, p.Host, vname, DefaultRetries+1, timeout, lastErr)
 	}
@@ -191,6 +194,37 @@ func pollVersion(p store.Printer, host string, port uint16, timeout time.Duratio
 	}
 	c.sanity()
 	return c, nil
+}
+
+// readBlob lee color y B/N de un OID binario (Brother) si el perfil lo define.
+// Un fallo aquí no invalida el total: simplemente no hay color ni B/N.
+func (c *Counters) readBlob(p store.Printer, get func(string) (*gosnmp.SnmpPDU, error)) {
+	pr, ok := profiles.ByID(p.Profile)
+	if !ok || pr.Blob == nil {
+		return
+	}
+	v, err := get(pr.BlobOID())
+	if err != nil || v == nil || v.Type != gosnmp.OctetString {
+		return
+	}
+	var raw []byte
+	switch d := v.Value.(type) {
+	case []byte:
+		raw = d
+	case string:
+		raw = []byte(d)
+	}
+	rec, _ := profiles.DecodeBlob(pr.Blob.Format, raw)
+	pick := func(id *int) *int64 {
+		if id == nil {
+			return nil
+		}
+		if n, ok := rec[*id]; ok {
+			return &n
+		}
+		return nil
+	}
+	c.Color, c.Mono = pick(pr.Blob.Color), pick(pr.Blob.Mono)
 }
 
 // sanity descarta color y B/N si su suma no cuadra con el total: es señal de que

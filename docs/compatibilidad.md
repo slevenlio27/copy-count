@@ -10,10 +10,11 @@ Esta página lista los modelos que alguien ha probado con Copy Count y qué tan 
 |---|---|---|---|---|
 | Epson L-series / EcoTank | verificado | `1.3.6.1.4.1.1248.1.2.2.27.1.1.3.1.1` | `1.3.6.1.4.1.1248.1.2.2.27.1.1.4.1.1` | Probado en L3250. |
 | Epson (otros modelos) | no verificado | los mismos | los mismos | Sin probar fuera de la L-series. |
-| HP | no verificado | `1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.7` | `1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.6` | Citados en un hilo de LibreNMS (2017). |
+| HP (LaserJet / PageWide / OfficeJet) | no verificado | `1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.7.0` | `1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.6.0` | HP-LASERJET-COMMON-MIB (total-color-page-count / total-mono-page-count). Escalares, llevan `.0`. Las HP de tinta de gama baja suelen no exponerlos: queda solo el total. |
 | Kyocera | no verificado | `1.3.6.1.4.1.1347.42.2.1.1.1.7.1.1` | `1.3.6.1.4.1.1347.42.2.1.1.1.6.1.1` | Candidatos; en multifuncionales no cuentan copias. |
-| Canon, Xerox, Lexmark, Ricoh (también Savin, Lanier, Gestetner), Samsung, Sharp, Konica Minolta / Develop / Olivetti, OKI, Toshiba TEC, Dell, Fujifilm / Fuji Xerox, Pantum | no verificado | — | — | Solo total (estándar). Pantum se reconoce solo por el texto de sysDescr. |
-| Brother | no verificado | — | — | Solo total: sus contadores de color no están documentados de forma fiable. |
+| Canon (imageRUNNER / i-SENSYS / LBP) | no verificado | `1.3.6.1.4.1.1602.1.11.1.3.1.4.106` | `1.3.6.1.4.1.1602.1.11.1.3.1.4.109` | CANON-MIB, modelos recientes. Equipos antiguos (C2020) usan 101 total y 108 B/N sin color separado: ahí se usa solo el total. |
+| Brother (láser y multifuncionales) | no verificado | bloque `1.3.6.1.4.1.2435.2.3.9.4.2.1.5.5.10.0`, registro 2 | mismo bloque, registro 1 | Brother no publica OID numéricos: color y B/N van dentro de un bloque binario (`brInfoCounter`) que Copy Count decodifica (`blob` en el perfil). En monocromo no hay registro de color. |
+| Xerox, Lexmark, Ricoh (también Savin, Lanier, Gestetner), Samsung, Sharp, Konica Minolta / Develop / Olivetti, OKI, Toshiba TEC, Dell, Fujifilm / Fuji Xerox, Pantum | no verificado | — | — | Solo total (estándar). Pantum se reconoce solo por el texto de sysDescr. |
 
 Si una prueba tuya confirma (o corrige) un perfil, edita `internal/profiles/profiles.json` y actualiza esta tabla: ver [CONTRIBUTING](../CONTRIBUTING.md).
 
@@ -80,3 +81,13 @@ Se lee `prtMarkerSuppliesLevel` / `prtMarkerSuppliesMaxCapacity` (Printer-MIB, `
 |---|---|---|---|
 | Epson | L3250 (EcoTank) | **No informa nivel** | Verificado con un volcado SNMP completo: las 4 botellas aparecen con nivel y capacidad -2 en `1.3.6.1.2.1.43.11.1.1.8/9` y también en la tabla propia de Epson (`1.3.6.1.4.1.1248.1.2.2.28.1.1.2/3`). No hay tabla de alertas (`prtAlert`). |
 | Otras | — | Sin verificar | Los perfiles láser suelen informar porcentaje; confírmalo y agrégalo aquí. |
+
+## HP, Brother y Canon: fuentes y estado
+
+Estos tres perfiles se construyeron con **documentación pública, sin probar en hardware real**. Fuentes consultadas (fechas de consulta: diciembre de 2026):
+
+- HP: HP-LASERJET-COMMON-MIB (`.5.0` total del motor, `.6.0` B/N, `.7.0` color) según [oidref.com](http://oidref.com/1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.7) y la [referencia de OID de PrinterMS](https://www.printerms.com/en/resources/printer-oid-reference).
+- Canon: script público de [contadores Canon](https://gist.github.com/pemitic/e765c540c45eee46085950cad07ca50b) (101/102 total, 106 color, 108/109 B/N) y la referencia de PrinterMS (tabla `1.3.6.1.4.1.1602.1.11.1.4.1.4`, tipos 101, 108, 122/123). **Las fuentes no coinciden del todo** en el significado de 108 y en la tabla: por eso el perfil es conservador y, si color + B/N no cuadra con el total, se descarta y se muestra un aviso.
+- Brother: [BRN-Printer-sCounters-Info](https://github.com/saper-2/BRN-Printer-sCounters-Info) (MFC-L8650CDW: 3626 B/N + 5072 color = 8698) y [printer-care](https://github.com/joanmarcriera/printer-care).
+
+Si tienes una de estas marcas, tu prueba es la más valiosa: sigue [perfiles comunitarios](perfiles-comunitarios.md) y marca el perfil como verificado.
