@@ -9,10 +9,12 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/slevenlio27/copy-count/internal/app"
+	"github.com/slevenlio27/copy-count/internal/billing"
 	"github.com/slevenlio27/copy-count/internal/printlog"
 	"github.com/slevenlio27/copy-count/internal/profiles"
 	"github.com/slevenlio27/copy-count/internal/snmpclient"
@@ -46,6 +48,10 @@ func main() {
 			return
 		}
 	}
+	if len(os.Args) > 1 && os.Args[1] == "receipt" {
+		runReceipt(os.Args[2:])
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "profile" {
 		runProfile(os.Args[2:])
 		return
@@ -55,7 +61,7 @@ func main() {
 	interval := flag.Duration("interval", 60*time.Minute, "cada cuánto se leen las impresoras SNMP")
 	showVersion := flag.Bool("version", false, "muestra la versión")
 	flag.Usage = func() {
-		fmt.Fprintf(flag.CommandLine.Output(), "Uso: copy-count [opciones]\n     copy-count import -format cups|csv -file RUTA   (importa un registro de impresión)\n     copy-count backup [-out ARCHIVO.db]   (copia de seguridad de la base de datos)\n     copy-count verify ARCHIVO.db   (comprueba que una copia esté íntegra)\n     copy-count restore -file ARCHIVO.db   (restaura una copia; cierra antes Copy Count)\n     copy-count profile -walk ARCHIVO [-color N -mono N]   (genera un perfil de impresora desde un snmpwalk)\n     copy-count profile -check profiles.json   (valida un archivo de perfiles)\n     copy-count mock [-addr 127.0.0.1:1161]   (impresora SNMP simulada para pruebas)\n\n")
+		fmt.Fprintf(flag.CommandLine.Output(), "Uso: copy-count [opciones]\n     copy-count import -format cups|csv -file RUTA   (importa un registro de impresión)\n     copy-count backup [-out ARCHIVO.db]   (copia de seguridad de la base de datos)\n     copy-count verify ARCHIVO.db   (comprueba que una copia esté íntegra)\n     copy-count restore -file ARCHIVO.db   (restaura una copia; cierra antes Copy Count)\n     copy-count profile -walk ARCHIVO [-color N -mono N]   (genera un perfil de impresora desde un snmpwalk)\n     copy-count profile -check profiles.json   (valida un archivo de perfiles)\n     copy-count receipt -client NOMBRE|ID [-from AAAA-MM-DD -to AAAA-MM-DD] [-lang es|en|pt|fr] [-out ARCHIVO.pdf]   (recibo PDF de un cliente; -list muestra los clientes)\n     copy-count mock [-addr 127.0.0.1:1161]   (impresora SNMP simulada para pruebas)\n\n")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -266,4 +272,80 @@ func runRestore(args []string) {
 	if prev != "" {
 		fmt.Printf("La base anterior se guardó en %s.\n", prev)
 	}
+}
+
+func runReceipt(args []string) {
+	fs := flag.NewFlagSet("receipt", flag.ExitOnError)
+	dbPath := fs.String("db", defaultDB(), "archivo de la base de datos SQLite")
+	client := fs.String("client", "", "nombre o id del cliente")
+	list := fs.Bool("list", false, "lista los clientes y termina")
+	from := fs.String("from", "", "primer día, AAAA-MM-DD (por omisión el día 1 del mes pasado)")
+	to := fs.String("to", "", "último día, AAAA-MM-DD (por omisión el fin del mes pasado)")
+	lang := fs.String("lang", "es", "idioma del recibo: es, en, pt o fr")
+	out := fs.String("out", "", "archivo de destino (por omisión NUMERO_cliente.pdf en la carpeta actual)")
+	fs.Parse(args)
+	if _, err := os.Stat(*dbPath); err != nil {
+		log.Fatalf("no existe la base de datos %s", *dbPath)
+	}
+	st, err := store.Open(*dbPath)
+	if err != nil {
+		log.Fatalf("no se pudo abrir la base de datos: %v", err)
+	}
+	defer st.Close()
+	cs, err := st.Clients()
+	if err != nil {
+		log.Fatal(err)
+	}
+	if *list {
+		for _, c := range cs {
+			fmt.Printf("%d\t%s\n", c.ID, c.Name)
+		}
+		return
+	}
+	if *client == "" {
+		fmt.Fprintln(os.Stderr, "Uso: copy-count receipt -client NOMBRE|ID [-from F -to F] [-lang es] [-out ARCHIVO.pdf]")
+		os.Exit(2)
+	}
+	if !billing.ValidLang(*lang) {
+		log.Fatalf("idioma no válido: %s", *lang)
+	}
+	var found *store.Client
+	for i, c := range cs {
+		if strconv.FormatInt(c.ID, 10) == *client || strings.EqualFold(c.Name, *client) {
+			found = &cs[i]
+			break
+		}
+	}
+	if found == nil {
+		log.Fatalf("no hay un cliente %q (usa -list para verlos)", *client)
+	}
+	now := time.Now()
+	first := time.Date(now.Year(), now.Month()-1, 1, 0, 0, 0, 0, now.Location())
+	f, t := first, first.AddDate(0, 1, -1)
+	if *from != "" {
+		if f, err = time.ParseInLocation("2006-01-02", *from, now.Location()); err != nil {
+			log.Fatalf("-from inválido: %v", err)
+		}
+		t = f
+	}
+	if *to != "" {
+		if t, err = time.ParseInLocation("2006-01-02", *to, now.Location()); err != nil {
+			log.Fatalf("-to inválido: %v", err)
+		}
+	}
+	rc, err := billing.Build(st, found.ID, f, t, now)
+	if err != nil {
+		log.Fatal(err)
+	}
+	data, err := rc.PDF(*lang)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if *out == "" {
+		*out = rc.Number + ".pdf"
+	}
+	if err := os.WriteFile(*out, data, 0o644); err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("Recibo %s de %s guardado en %s (total %.2f %s).\n", rc.Number, found.Name, *out, rc.Total, rc.Currency)
 }

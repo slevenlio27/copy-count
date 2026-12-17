@@ -114,7 +114,7 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
-	if _, err := db.Exec(schema + jobsSchema + usersSchema); err != nil {
+	if _, err := db.Exec(schema + jobsSchema + usersSchema + billingSchema); err != nil {
 		db.Close()
 		return nil, err
 	}
