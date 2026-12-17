@@ -385,5 +385,15 @@
  "El número del recibo es PREFIJO-cliente-AAAAMM; el mismo cliente y mes siempre dan el mismo número. Las páginas sin desglose de color se cobran como blanco y negro. El PDF usa la fuente estándar Helvetica: símbolos de moneda poco comunes pueden salir como «?».": "O número do recibo é PREFIXO-cliente-AAAAMM; o mesmo cliente e mês sempre dão o mesmo número. Páginas sem detalhamento de cor são cobradas como preto e branco. O PDF usa a fonte padrão Helvetica: símbolos de moeda incomuns podem aparecer como «?».",
  "Cliente agregado": "Cliente adicionado",
  "Datos guardados": "Dados salvos",
- "Cliente quitado": "Cliente removido"
+ "Cliente quitado": "Cliente removido",
+ "Cuotas por usuario o departamento": "Cotas por usuário ou departamento",
+ "Tope de páginas impresas por una persona o un departamento. Avisa al llegar al 80 % y al alcanzarlo. Cuenta las páginas de los trabajos importados (reportes de impresión); esos registros no distinguen color de blanco y negro, así que para topes por color usa los límites por impresora de arriba.": "Limite de páginas impressas por uma pessoa ou departamento. Avisa ao chegar a 80 % e ao atingi-lo. Conta as páginas dos trabalhos importados (relatórios de impressão); esses registros não distinguem cor de preto e branco, então para limites de cor use os limites por impressora acima.",
+ "Aplica a": "Aplica-se a",
+ "Tope (páginas)": "Limite (páginas)",
+ "Agregar cuota": "Adicionar cota",
+ "Usadas": "Usadas",
+ "Tope": "Limite",
+ "Aún no hay cuotas.": "Ainda não há cotas.",
+ "Cuota agregada": "Cota adicionada",
+ "Copias en blanco y negro": "Cópias em preto e branco"
 }

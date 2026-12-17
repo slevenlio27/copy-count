@@ -385,5 +385,15 @@
  "El número del recibo es PREFIJO-cliente-AAAAMM; el mismo cliente y mes siempre dan el mismo número. Las páginas sin desglose de color se cobran como blanco y negro. El PDF usa la fuente estándar Helvetica: símbolos de moneda poco comunes pueden salir como «?».": "The receipt number is PREFIX-client-YYYYMM; the same client and month always give the same number. Pages with no color breakdown are charged as black and white. The PDF uses the standard Helvetica font: uncommon currency symbols may appear as \"?\".",
  "Cliente agregado": "Client added",
  "Datos guardados": "Details saved",
- "Cliente quitado": "Client removed"
+ "Cliente quitado": "Client removed",
+ "Cuotas por usuario o departamento": "Quotas per user or department",
+ "Tope de páginas impresas por una persona o un departamento. Avisa al llegar al 80 % y al alcanzarlo. Cuenta las páginas de los trabajos importados (reportes de impresión); esos registros no distinguen color de blanco y negro, así que para topes por color usa los límites por impresora de arriba.": "Cap on pages printed by a person or a department. Warns at 80 % and when it is reached. It counts the pages of imported jobs (print reports); those logs do not tell color from black and white, so for color caps use the per-printer limits above.",
+ "Aplica a": "Applies to",
+ "Tope (páginas)": "Cap (pages)",
+ "Agregar cuota": "Add quota",
+ "Usadas": "Used",
+ "Tope": "Cap",
+ "Aún no hay cuotas.": "There are no quotas yet.",
+ "Cuota agregada": "Quota added",
+ "Copias en blanco y negro": "Black and white copies"
 }

@@ -114,7 +114,7 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
-	if _, err := db.Exec(schema + jobsSchema + usersSchema + billingSchema); err != nil {
+	if _, err := db.Exec(schema + jobsSchema + usersSchema + quotasSchema + billingSchema); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -201,14 +201,14 @@ func (s *Store) DeletePrinter(id int64) error {
 type AlertRule struct {
 	ID        int64  `json:"id"`
 	PrinterID int64  `json:"printerId"` // 0 = cada impresora
-	Metric    string `json:"metric"`    // "total" o "color"
+	Metric    string `json:"metric"`    // "total", "color" o "mono"
 	Period    string `json:"period"`    // "day" o "month"
 	Limit     int64  `json:"limit"`
 }
 
 func (s *Store) AddAlertRule(r AlertRule) (int64, error) {
-	if r.Metric != "total" && r.Metric != "color" {
-		return 0, errors.New("la medida debe ser total o color")
+	if r.Metric != "total" && r.Metric != "color" && r.Metric != "mono" {
+		return 0, errors.New("la medida debe ser total, color o mono")
 	}
 	if r.Period != "day" && r.Period != "month" {
 		return 0, errors.New("el periodo debe ser day o month")
