@@ -11,6 +11,7 @@ Cuenta cuántas copias imprimen tus impresoras, a color y en blanco y negro. Pen
 - Costos: precio por copia a color y en blanco y negro (global o por impresora), costo por impresora y mes en el panel y en el Excel
 - Alertas en el panel: límites de copias por impresora (día o mes) y aviso cuando una impresora deja de responder
 - Resumen diario por correo (SMTP configurable) y exportes programados a Excel en una carpeta
+- Avisos de tóner/tinta bajos por Telegram (bot), webhook genérico (Slack, Discord, ntfy, Home Assistant, o WhatsApp vía Make/Zapier/n8n) y correo, con botón de prueba en Ajustes
 - Nivel de tinta/tóner por SNMP (Printer-MIB) con aviso de nivel bajo y de caja de residuos casi llena
 - Reportes por usuario, departamento e impresora a partir del registro de impresión (CUPS page_log o CSV de Windows)
 - Generador de perfiles: `copy-count profile -walk volcado.txt` o desde el panel crea el perfil de tu impresora desde un snmpwalk para compartirlo

@@ -27,8 +27,9 @@ const (
 
 // Alert es un aviso activo.
 type Alert struct {
-	Kind      string `json:"kind"`     // "limit", "quota", "supply" u "offline"
-	Severity  string `json:"severity"` // "warning" o "critical"
+	Kind      string `json:"kind"`          // "limit", "quota", "supply" u "offline"
+	Key       string `json:"key,omitempty"` // identifica el consumible (solo "supply")
+	Severity  string `json:"severity"`      // "warning" o "critical"
 	PrinterID int64  `json:"printerId"`
 	Printer   string `json:"printer"`
 	Message   string `json:"message"`
@@ -70,6 +71,7 @@ func Evaluate(st *store.Store, now time.Time) ([]Alert, error) {
 	for _, x := range sup {
 		if a, ok := supplyAlert(names[x.PrinterID], x); ok {
 			a.PrinterID = x.PrinterID
+			a.Key = fmt.Sprintf("supply:%d:%s", x.PrinterID, x.Name)
 			out = append(out, a)
 		}
 	}
