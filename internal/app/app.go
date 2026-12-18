@@ -14,6 +14,7 @@ import (
 
 	"github.com/slevenlio27/copy-count/internal/notify"
 	"github.com/slevenlio27/copy-count/internal/poller"
+	"github.com/slevenlio27/copy-count/internal/push"
 	"github.com/slevenlio27/copy-count/internal/store"
 	"github.com/slevenlio27/copy-count/internal/update"
 	"github.com/slevenlio27/copy-count/internal/web"
@@ -61,6 +62,7 @@ func Run(parent context.Context, o Options) error {
 
 	go poller.Run(ctx, st, o.Interval)
 	go (&notify.Scheduler{St: st, Send: notify.SMTP}).Run(ctx)
+	go (&push.Notifier{St: st}).Run(ctx)
 
 	ws := &web.Server{St: st, Auth: true, DBPath: o.DB, Loopback: IsLoopback(o.Addr), Updater: update.New(o.Version),
 		Restart: func() { restart.Store(true); cancel() }}

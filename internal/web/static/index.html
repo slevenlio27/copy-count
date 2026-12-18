@@ -466,6 +466,37 @@ button,.tabs a,.brand{-webkit-user-select:none;user-select:none;-webkit-touch-ca
   <p class="mut">La contraseña se guarda en la base de datos de este equipo sin cifrar; usa una contraseña de aplicación, no la principal. Si el programa estaba apagado a la hora indicada, la tarea corre al volver a abrirlo ese mismo día.</p>
 </section>
 
+<section class="vh">
+  <h2>Avisos de consumibles bajos</h2>
+  <p class="mut">Cuando una impresora informa tóner o tinta bajos (15 %), casi vacíos (5 %) o un recipiente de residuos casi lleno, se envía un aviso una sola vez por cada consumible. Se revisa cada 5 minutos.</p>
+  <form id="pushform">
+    <h3>Telegram</h3>
+    <div class="row">
+      <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="telegramEnabled"> Avisar por Telegram</label>
+      <label>Token del bot <input name="telegramToken" type="password" autocomplete="new-password" placeholder="123456:ABC..."></label>
+      <label>ID del chat <input name="telegramChatId" placeholder="123456789 o @canal" size="18"></label>
+      <button type="button" class="sec" data-ptest="telegram">Probar Telegram</button>
+    </div>
+    <p class="mut">Crea un bot con @BotFather para obtener el token, escríbele un mensaje y obtén tu ID de chat (por ejemplo con @userinfobot). Para un grupo o canal, añade el bot y usa el ID o @nombre.</p>
+    <h3>Webhook</h3>
+    <div class="row">
+      <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="webhookEnabled"> Avisar por webhook</label>
+      <label>URL <input name="webhookUrl" type="url" size="36" placeholder="https://ejemplo.com/aviso"></label>
+      <label>Secreto (opcional) <input name="webhookSecret" type="password" autocomplete="new-password"></label>
+      <button type="button" class="sec" data-ptest="webhook">Probar webhook</button>
+    </div>
+    <p class="mut">Envía un POST con JSON (event, text, content, time, alerts) y, si indicas un secreto, la cabecera X-Copy-Count-Secret. Sirve con Slack, Discord, ntfy, Home Assistant o servicios como Make, Zapier o n8n, que pueden reenviarlo a WhatsApp.</p>
+    <h3>Correo</h3>
+    <div class="row">
+      <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="emailEnabled"> Avisar también por correo</label>
+      <button type="button" class="sec" data-ptest="email">Probar correo</button>
+    </div>
+    <p class="mut">Usa el servidor SMTP y los destinatarios de «Correo y exportes programados».</p>
+    <div class="row" style="margin-top:12px"><button>Guardar</button><button type="button" class="sec" data-ptest="">Probar todos los canales</button></div>
+  </form>
+  <p class="mut">El token y el secreto se guardan en la base de datos de este equipo sin cifrar. La Epson L3250 no informa sus niveles de tinta por SNMP, así que esta impresora no generará avisos.</p>
+</section>
+
 <section class="vh" id="updsec">
   <h2>Actualizaciones</h2>
   <p>Versión instalada: <b id="updcur">—</b> <span id="updstate" class="mut"></span></p>
@@ -772,6 +803,26 @@ nf.onsubmit=async e=>{e.preventDefault();
   try{await api('/api/notifications',{method:'PUT',body:b});toast('Configuración guardada');loadNotify()}catch(err){toast(err.message)}};
 $('#sendnow').onclick=async()=>{$('#sendnow').disabled=true;
   try{await api('/api/notifications/send-now',{method:'POST',body:{}});toast('Resumen enviado')}catch(err){toast(err.message)}$('#sendnow').disabled=false};
+const pf=$('#pushform');
+async function loadPush(){
+  const c=await api('/api/push');
+  for(const k of['telegramEnabled','webhookEnabled','emailEnabled'])pf[k].checked=!!c[k];
+  for(const k of['telegramChatId','webhookUrl'])pf[k].value=c[k]??'';
+  pf.telegramToken.value='';pf.telegramToken.placeholder=c.telegramTokenSet?'(guardado; vacío = sin cambios)':'123456:ABC...';
+  pf.webhookSecret.value='';pf.webhookSecret.placeholder=c.webhookSecretSet?'(guardado; vacío = sin cambios)':'';
+}
+function pushBody(){const b={};
+  for(const k of['telegramEnabled','webhookEnabled','emailEnabled'])b[k]=pf[k].checked;
+  for(const k of['telegramToken','telegramChatId','webhookUrl','webhookSecret'])b[k]=pf[k].value.trim();
+  return b}
+pf.onsubmit=async e=>{e.preventDefault();
+  try{await api('/api/push',{method:'PUT',body:pushBody()});toast('Configuración guardada');loadPush()}catch(err){toast(err.message)}};
+pf.addEventListener('click',async e=>{
+  const ch=e.target.dataset.ptest;if(ch===undefined)return;
+  e.target.disabled=true;
+  try{await api('/api/push/test',{method:'POST',body:{...pushBody(),channel:ch}});toast('Mensaje de prueba enviado')}catch(err){toast(err.message)}
+  e.target.disabled=false});
+START.push(()=>loadPush().catch(()=>{}));
 const cf=$('#costform');
 async function loadSettings(){SET=await api('/api/settings');cf.currency.value=SET.currency;cf.costColor.value=SET.costColor;cf.costMono.value=SET.costMono}
 cf.onsubmit=async e=>{e.preventDefault();
