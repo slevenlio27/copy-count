@@ -287,6 +287,22 @@ Además de `copy-count`, los paquetes de **Windows y Linux** incluyen `copy-coun
 - En **macOS** no hay versión con icono (exigiría compilar con CGO); usa `copy-count` y abre el panel en el navegador.
 - Compilar desde el código: `make tray`.
 
+### Recibos en PDF por cliente
+
+En **Reportes → Recibos por cliente** puedes registrar clientes y asignarle a cada uno una o más impresoras. El botón **Recibo PDF** genera un recibo (A4) con las copias a color y en blanco y negro de esas impresoras en el periodo elegido, cobradas con los precios de **Ajustes** (los de cada impresora si los tiene). Las páginas que la impresora no desglosa por color se cobran como blanco y negro.
+
+Los datos del negocio (nombre, ID fiscal, dirección, teléfono, correo, impuesto en %, prefijo y nota al pie) se editan en **Datos del negocio en el recibo**. El número del recibo es `PREFIJO-cliente-AAAAMM` (por ejemplo `R-0003-202611`): el mismo cliente y mes siempre dan el mismo número. El recibo puede salir en español, inglés, portugués o francés.
+
+Desde la línea de comandos:
+
+```
+copy-count receipt -list                                  # clientes registrados
+copy-count receipt -client "Acme S.A." -lang es           # mes pasado
+copy-count receipt -client 3 -from 2026-11-01 -to 2026-11-15 -out acme.pdf
+```
+
+El PDF usa la fuente estándar Helvetica (Latin-1): símbolos de moneda poco comunes pueden salir como «?». Es un recibo de consumo, no una factura con validez fiscal.
+
 ## 10. Dónde están mis datos
 
 Todos los datos (impresoras, lecturas y resúmenes) están en un único archivo SQLite:

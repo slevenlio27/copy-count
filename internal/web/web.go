@@ -127,6 +127,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/stats", s.stats)
 	mux.HandleFunc("GET /api/trends", s.trends)
 	mux.HandleFunc("GET /api/export.xlsx", s.exportXLSX)
+	mux.HandleFunc("GET /api/business", s.getBusiness)
+	mux.HandleFunc("PUT /api/business", s.putBusiness)
+	mux.HandleFunc("GET /api/clients", s.listClients)
+	mux.HandleFunc("POST /api/clients", s.addClient)
+	mux.HandleFunc("PUT /api/clients/{id}", s.putClient)
+	mux.HandleFunc("DELETE /api/clients/{id}", s.deleteClient)
+	mux.HandleFunc("GET /api/clients/{id}/receipt.pdf", s.clientReceipt)
 	if !s.Auth {
 		return jsonOnly(mux)
 	}

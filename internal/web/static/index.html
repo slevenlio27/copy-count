@@ -380,6 +380,41 @@ button,.tabs a,.brand{-webkit-user-select:none;user-select:none;-webkit-touch-ca
     <div id="jusers" class="tw" style="margin-top:8px"></div>
   </details>
 </section>
+<section>
+  <h2>Recibos por cliente</h2>
+  <p class="mut">Cada cliente tiene asignadas una o más impresoras. El recibo suma sus copias a color y en blanco y negro del periodo y las cobra con los precios de Ajustes.</p>
+  <div class="row">
+    <label>Desde <input type="date" id="rfrom"></label>
+    <label>Hasta <input type="date" id="rto"></label>
+    <label>Idioma del recibo
+      <select id="rlang"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option><option value="fr">Français</option></select></label>
+  </div>
+  <div id="clients" class="tw" style="margin-top:8px"></div>
+  <details class="vh" style="margin-top:12px"><summary>Agregar cliente</summary>
+    <form id="clientform" class="row" style="margin-top:8px">
+      <label>Nombre <input name="name" maxlength="100" required></label>
+      <label>ID fiscal <input name="taxId" maxlength="40"></label>
+      <label>Dirección <input name="address" maxlength="200"></label>
+      <label>Correo <input name="email" type="email" maxlength="100"></label>
+      <fieldset style="border:0;padding:0;margin:0"><legend class="mut">Impresoras del cliente</legend><div id="cprinters"></div></fieldset>
+      <button>Agregar cliente</button>
+    </form>
+  </details>
+  <details class="vh" style="margin-top:8px"><summary>Datos del negocio en el recibo</summary>
+    <form id="bizform" class="row" style="margin-top:8px">
+      <label>Nombre del negocio <input name="name" maxlength="100"></label>
+      <label>ID fiscal <input name="taxId" maxlength="40"></label>
+      <label>Dirección <input name="address" maxlength="200"></label>
+      <label>Teléfono <input name="phone" maxlength="40"></label>
+      <label>Correo <input name="email" maxlength="100"></label>
+      <label>Impuesto (%) <input name="taxRate" type="number" min="0" max="100" step="any" value="0"></label>
+      <label>Prefijo del número <input name="prefix" maxlength="8" value="R" required></label>
+      <label>Nota al pie <input name="footer" maxlength="300"></label>
+      <button>Guardar datos</button>
+    </form>
+    <p class="mut">El número del recibo es PREFIJO-cliente-AAAAMM; el mismo cliente y mes siempre dan el mismo número. Las páginas sin desglose de color se cobran como blanco y negro. El PDF usa la fuente estándar Helvetica: símbolos de moneda poco comunes pueden salir como «?».</p>
+  </details>
+</section>
 </div>
 
 <!-- ============ Ajustes ============ -->
@@ -724,6 +759,24 @@ $('#jxlsx').onclick=()=>{location.href=`/api/jobs/report.xlsx?from=${$('#jfrom')
 $('#jimport').onclick=async()=>{const f=$('#jfile').files[0];if(!f){toast('Elige un archivo');return}
   try{const r=await api('/api/jobs/import',{method:'POST',body:{format:$('#jfmt').value,data:await f.text()}});
     toast(`Leídos ${r.read}: ${r.imported} nuevos, ${r.duplicates} repetidos, ${r.skipped} líneas ignoradas`);loadJobs()}catch(err){toast(err.message)}};
+async function loadBilling(){
+  const[cs,ps]=await Promise.all([api('/api/clients'),api('/api/printers')]);
+  const pn=id=>(ps.find(p=>p.id===id)||{}).name||'#'+id;
+  $('#clients').innerHTML=cs.length?'<table><tr><th>Cliente</th><th>Impresoras</th><th></th></tr>'+cs.map(c=>`<tr><td>${esc(c.name)}</td><td>${c.printers.length?esc(c.printers.map(pn).join(', ')):'<span class="mut">(ninguna)</span>'}</td><td><button class="sec" data-rcpt="${c.id}"${c.printers.length?'':' disabled'}>Recibo PDF</button> <button class="del vh" data-delclient="${c.id}">Quitar</button></td></tr>`).join('')+'</table>':'<div class="empty">Aún no hay clientes.</div>';
+  const checked=new Set([...document.querySelectorAll('#cprinters input:checked')].map(i=>i.value));
+  $('#cprinters').innerHTML=ps.length?ps.map(p=>`<label style="display:inline-flex;gap:4px;margin-right:12px"><input type="checkbox" value="${p.id}"${checked.has(String(p.id))?' checked':''}> ${esc(p.name)}</label>`).join(''):'<span class="mut">Primero agrega una impresora.</span>';
+  const b=await api('/api/business'),f=$('#bizform');
+  if(!f.contains(document.activeElement))for(const k of['name','taxId','address','phone','email','taxRate','prefix','footer'])f[k].value=b[k];
+}
+$('#clientform').onsubmit=async e=>{e.preventDefault();const f=e.target;
+  try{await api('/api/clients',{method:'POST',body:{name:f.name.value,taxId:f.taxId.value,address:f.address.value,email:f.email.value,printers:[...document.querySelectorAll('#cprinters input:checked')].map(i=>+i.value)}});
+    f.reset();toast('Cliente agregado');loadBilling()}catch(err){toast(err.message)}};
+$('#bizform').onsubmit=async e=>{e.preventDefault();const f=e.target;
+  try{await api('/api/business',{method:'PUT',body:{name:f.name.value,taxId:f.taxId.value,address:f.address.value,phone:f.phone.value,email:f.email.value,taxRate:+f.taxRate.value||0,prefix:f.prefix.value,footer:f.footer.value}});toast('Datos guardados')}catch(err){toast(err.message)}};
+document.addEventListener('click',async e=>{
+  const r=e.target.dataset.rcpt,d=e.target.dataset.delclient;
+  if(r)location.href=`/api/clients/${r}/receipt.pdf?from=${$('#rfrom').value}&to=${$('#rto').value}&lang=${$('#rlang').value}`;
+  if(d)try{await api('/api/clients/'+d,{method:'DELETE'});toast('Cliente quitado');loadBilling()}catch(err){toast(err.message)}});
 $('#bkdown').onclick=()=>{location.href='/api/backup'};
 $('#bkup').onclick=async()=>{const f=$('#bkfile').files[0];if(!f){toast('Elige un archivo');return}
   try{const r=await fetch('/api/restore',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Requested-With':'copy-count'},body:f});const j=await r.json().catch(()=>({}));
@@ -796,7 +849,7 @@ document.addEventListener('submit',async e=>{
   try{await api(`/api/printers/${f.dataset.id}/costs`,{method:'PUT',body:{costColor:val('c'),costMono:val('m')}});toast('Precio guardado');refresh()}catch(err){toast(err.message)}
 });
 $('#cmonth').onchange=()=>loadCosts().catch(e=>toast(e.message));
-async function refresh(){await loadSettings();await loadPrinters();await loadSummary();await loadStats().catch(()=>{});await loadTrends().catch(()=>{});await loadCosts().catch(()=>{});await loadAlerts().catch(()=>{});await loadJobs().catch(()=>{})}
+async function refresh(){await loadSettings();await loadPrinters();await loadSummary();await loadStats().catch(()=>{});await loadTrends().catch(()=>{});await loadCosts().catch(()=>{});await loadAlerts().catch(()=>{});await loadJobs().catch(()=>{});await loadBilling().catch(()=>{})}
 START.push(()=>loadNotify().catch(()=>{}));
 document.addEventListener('click',async e=>{
   const poll=e.target.dataset.poll,del=e.target.dataset.del;
@@ -861,6 +914,7 @@ af.onsubmit=async e=>{
 $('#day').value=$('#xfrom').value=$('#xto').value=iso(new Date());
 $('#cmonth').value=iso(new Date()).slice(0,7);
 {const d=new Date();$('#jto').value=iso(d);d.setDate(d.getDate()-29);$('#jfrom').value=iso(d)}
+{const d=new Date(),a=new Date(d.getFullYear(),d.getMonth()-1,1),z=new Date(d.getFullYear(),d.getMonth(),0);$('#rfrom').value=iso(a);$('#rto').value=iso(z);let l='es';try{l=localStorage.getItem('cc-lang')||'es'}catch(x){}$('#rlang').value=l}
 $('#day').onchange=loadSummary;
 $('#today').onclick=()=>{$('#day').value=iso(new Date());loadSummary()};
 $('#xlsx').onclick=()=>{location.href=`/api/export.xlsx?from=${$('#xfrom').value}&to=${$('#xto').value}`};

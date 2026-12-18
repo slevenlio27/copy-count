@@ -477,6 +477,47 @@ func TestBackupAndRestoreAPI(t *testing.T) {
 	}
 }
 
+func TestClientsAndReceipt(t *testing.T) {
+	st, _ := store.Open(":memory:")
+	defer st.Close()
+	h := (&Server{St: st}).Handler()
+	do(t, h, "POST", "/api/printers", map[string]any{"name": "Manual", "mode": "manual"})
+	if w := do(t, h, "PUT", "/api/business", map[string]any{"name": "Mi negocio", "prefix": "R", "taxRate": 16}); w.Code != 200 {
+		t.Fatalf("negocio: %d %s", w.Code, w.Body)
+	}
+	if w := do(t, h, "PUT", "/api/business", map[string]any{"prefix": "a b"}); w.Code != 400 {
+		t.Errorf("prefijo con espacio debía fallar: %d", w.Code)
+	}
+	if w := do(t, h, "POST", "/api/clients", map[string]any{"name": ""}); w.Code != 400 {
+		t.Errorf("cliente sin nombre debía fallar: %d", w.Code)
+	}
+	if w := do(t, h, "POST", "/api/clients", map[string]any{"name": "X", "printers": []int{99}}); w.Code != 400 {
+		t.Errorf("impresora inexistente debía fallar: %d", w.Code)
+	}
+	if w := do(t, h, "POST", "/api/clients", map[string]any{"name": "Cliente Uno", "printers": []int{1}}); w.Code != 200 {
+		t.Fatalf("alta cliente: %d %s", w.Code, w.Body)
+	}
+	if w := do(t, h, "PUT", "/api/clients/2", map[string]any{"name": "Cliente 1", "printers": []int{1}}); w.Code != 200 {
+		t.Fatalf("edición: %d %s", w.Code, w.Body)
+	}
+	w := do(t, h, "GET", "/api/clients/2/receipt.pdf?lang=en", nil)
+	if w.Code != 200 || w.Header().Get("Content-Type") != "application/pdf" || !strings.HasPrefix(w.Body.String(), "%PDF-") {
+		t.Fatalf("recibo: %d %s", w.Code, w.Header())
+	}
+	if !strings.Contains(w.Header().Get("Content-Disposition"), "R-0002-") {
+		t.Errorf("nombre de archivo: %s", w.Header().Get("Content-Disposition"))
+	}
+	if w := do(t, h, "GET", "/api/clients/2/receipt.pdf?lang=xx", nil); w.Code != 400 {
+		t.Errorf("idioma inválido: %d", w.Code)
+	}
+	if w := do(t, h, "GET", "/api/clients/9/receipt.pdf", nil); w.Code != 400 {
+		t.Errorf("cliente inexistente: %d", w.Code)
+	}
+	if w := do(t, h, "DELETE", "/api/clients/2", nil); w.Code != 200 {
+		t.Fatalf("baja: %d", w.Code)
+	}
+}
+
 func TestPushEndpoints(t *testing.T) {
 	var mu sync.Mutex
 	var texts []string
