@@ -6,6 +6,7 @@ import (
 	"errors"
 	"github.com/slevenlio27/copy-count/internal/discover"
 	"github.com/slevenlio27/copy-count/internal/notify"
+	"github.com/slevenlio27/copy-count/internal/push"
 	"github.com/slevenlio27/copy-count/internal/summary"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -472,6 +474,45 @@ func TestBackupAndRestoreAPI(t *testing.T) {
 	}
 	if _, err := os.Stat(store.PendingRestorePath(dbp)); err == nil {
 		t.Fatal("debe cancelarse")
+	}
+}
+
+func TestPushEndpoints(t *testing.T) {
+	var mu sync.Mutex
+	var texts []string
+	tg := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var m map[string]any
+		json.NewDecoder(r.Body).Decode(&m)
+		mu.Lock()
+		texts = append(texts, r.URL.Path+" "+m["text"].(string))
+		mu.Unlock()
+		w.Write([]byte(`{"ok":true}`))
+	}))
+	defer tg.Close()
+	st, _ := store.Open(":memory:")
+	defer st.Close()
+	h := (&Server{St: st, TelegramAPI: tg.URL}).Handler()
+	cfg := map[string]any{"telegramEnabled": true, "telegramToken": "123456:ABCDEFGHIJKL", "telegramChatId": "42"}
+	if w := do(t, h, "PUT", "/api/push", map[string]any{"telegramEnabled": true, "telegramToken": "mal", "telegramChatId": "42"}); w.Code != 400 {
+		t.Fatalf("token inválido: %d", w.Code)
+	}
+	if w := do(t, h, "PUT", "/api/push", cfg); w.Code != 200 || strings.Contains(w.Body.String(), "ABCDEFGHIJKL") || !strings.Contains(w.Body.String(), `"telegramTokenSet":true`) {
+		t.Fatalf("guardar: %d %s", w.Code, w.Body)
+	}
+	// guardar sin token conserva el guardado
+	do(t, h, "PUT", "/api/push", map[string]any{"telegramEnabled": true, "telegramChatId": "43"})
+	if c, _ := push.Load(st); c.TelegramToken != "123456:ABCDEFGHIJKL" || c.TelegramChatID != "43" {
+		t.Fatalf("debía conservar el token: %+v", c)
+	}
+	// la prueba usa lo enviado en el formulario (con el token guardado)
+	if w := do(t, h, "POST", "/api/push/test", map[string]any{"telegramEnabled": true, "telegramChatId": "99", "channel": "telegram"}); w.Code != 200 {
+		t.Fatalf("prueba: %d %s", w.Code, w.Body)
+	}
+	if len(texts) != 1 || !strings.HasPrefix(texts[0], "/bot123456:ABCDEFGHIJKL/sendMessage ") {
+		t.Fatalf("Telegram recibió: %v", texts)
+	}
+	if w := do(t, h, "POST", "/api/push/test", map[string]any{"channel": "webhook"}); w.Code != 502 {
+		t.Fatalf("webhook apagado: %d", w.Code)
 	}
 }
 
