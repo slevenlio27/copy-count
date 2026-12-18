@@ -38,16 +38,17 @@
   },
   {
     "id": "hp",
-    "name": "HP",
+    "name": "HP (LaserJet / PageWide / OfficeJet)",
     "vendor": "HP",
     "enterprise": 11,
-    "oidColor": "1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.7",
-    "oidMono": "1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.6",
+    "oidColor": "1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.7.0",
+    "oidMono": "1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.6.0",
     "verified": false,
-    "notes": "OID citados en un hilo de LibreNMS (2017); no verificados en modelos actuales.",
+    "notes": "NO verificado en hardware real. OID del HP-LASERJET-COMMON-MIB (total-color-page-count .7.0, total-mono-page-count .6.0; el total del motor sería .5.0). Fuentes: referencia pública de OID de PrinterMS, oidref.com y hilos de LibreNMS. Son escalares (llevan .0; las versiones anteriores del perfil los traían sin .0). Las HP de inyección de tinta de gama baja (DeskJet/Ink Tank) suelen no exponerlos: en ese caso se usa solo el total.",
     "aliases": [
       "(?i)\\b(hp|hewlett)\\b"
-    ]
+    ],
+    "match": []
   },
   {
     "id": "kyocera",
@@ -64,14 +65,16 @@
   },
   {
     "id": "canon",
-    "name": "Canon",
+    "name": "Canon (imageRUNNER / i-SENSYS / LBP)",
     "vendor": "Canon",
     "enterprise": 1602,
     "verified": false,
-    "notes": "Solo total por ahora: faltan OID de color y B/N verificados.",
+    "notes": "NO verificado en hardware real. CANON-MIB (1.3.6.1.4.1.1602.1.11): contadores 106 = color y 109 = blanco y negro en equipos recientes (script público de lectura de contadores Canon). Equipos antiguos (p. ej. C2020) usan 101 = total y 108 = B/N, y no tienen contador de color separado: ahí color + B/N no cuadra y se usa solo el total. La referencia de PrinterMS describe además una tabla 1.3.6.1.4.1.1602.1.11.1.4.1.4 con tipos 101 total, 108 B/N, 122+123 color; si tu modelo responde ahí, usa el perfil «custom» y cuéntalo en un issue.",
     "aliases": [
       "(?i)\\bcanon\\b"
-    ]
+    ],
+    "oidColor": "1.3.6.1.4.1.1602.1.11.1.3.1.4.106",
+    "oidMono": "1.3.6.1.4.1.1602.1.11.1.3.1.4.109"
   },
   {
     "id": "xerox",
@@ -108,14 +111,20 @@
   },
   {
     "id": "brother",
-    "name": "Brother",
+    "name": "Brother (láser y multifuncionales)",
     "vendor": "Brother",
     "enterprise": 2435,
     "verified": false,
-    "notes": "Solo total: los contadores de color de Brother no están documentados de forma fiable.",
+    "notes": "NO verificado en hardware real. Brother no publica OID numéricos para color/B/N: están dentro del bloque binario brInfoCounter (1.3.6.1.4.1.2435.2.3.9.4.2.1.5.5.10.0), con registros «id 01 04 valor32». Ids usados: 1 = páginas B/N, 2 = páginas color (0 = total; en el ejemplo público 3626 + 5072 = 8698). Documentado por el repositorio saper-2/BRN-Printer-sCounters-Info (MFC-L8650CDW) y por printer-care. En modelos monocromo no hay registro de color. El total sale del contador estándar.",
     "aliases": [
       "(?i)\\bbrother\\b"
-    ]
+    ],
+    "blob": {
+      "oid": "1.3.6.1.4.1.2435.2.3.9.4.2.1.5.5.10.0",
+      "format": "brother-tlv",
+      "color": 2,
+      "mono": 1
+    }
   },
   {
     "id": "samsung",

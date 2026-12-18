@@ -42,8 +42,8 @@ func TestDetectEpsonAndPoll(t *testing.T) {
 func TestDetectHPAndKyoceraBrandProfiles(t *testing.T) {
 	a, addr := agent(t, "1.3.6.1.4.1.11.2.3.9.1", "HP Color LaserJet")
 	a.SetCounter(OIDMarkerLifeCount, 1000)
-	a.SetCounter(".1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.7", 300)
-	a.SetCounter(".1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.6", 700)
+	a.SetCounter(".1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.7.0", 300)
+	a.SetCounter(".1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.6.0", 700)
 	d, err := Detect(addr, "public", 0)
 	if err != nil || d.Profile.ID != "hp" {
 		t.Fatalf("%+v %v", d, err)
@@ -58,8 +58,8 @@ func TestDetectHPAndKyoceraBrandProfiles(t *testing.T) {
 func TestSanityFallsBackToTotal(t *testing.T) {
 	a, addr := agent(t, "1.3.6.1.4.1.11.2.3.9.1", "HP LaserJet")
 	a.SetCounter(OIDMarkerLifeCount, 5000)
-	a.SetCounter(".1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.7", 12)
-	a.SetCounter(".1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.6", 40)
+	a.SetCounter(".1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.7.0", 12)
+	a.SetCounter(".1.3.6.1.4.1.11.2.3.9.4.2.1.4.1.2.6.0", 40)
 	c, err := Poll(store.Printer{Host: addr, Community: "public", Profile: "hp"}, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -101,5 +101,88 @@ func TestDetectAndPollTotalOnlyBrands(t *testing.T) {
 		if err != nil || *r.Total != 321 || r.Color != nil || r.Mono != nil {
 			t.Fatalf("%s: %+v %v", c.want, r, err)
 		}
+	}
+}
+
+// Datos sintéticos basados en los OID públicos documentados (ver profiles.json):
+// NO provienen de hardware real.
+func TestDetectCanonAndPoll(t *testing.T) {
+	a, addr := agent(t, "1.3.6.1.4.1.1602.4.7", "Canon iR-ADV C3520")
+	a.SetCounter(OIDMarkerLifeCount, 1500)
+	a.SetCounter(".1.3.6.1.4.1.1602.1.11.1.3.1.4.106", 400)
+	a.SetCounter(".1.3.6.1.4.1.1602.1.11.1.3.1.4.109", 1100)
+	d, err := Detect(addr, "public", 0)
+	if err != nil || d.Profile.ID != "canon" || d.Profile.Verified {
+		t.Fatalf("%+v %v", d, err)
+	}
+	c, err := Poll(store.Printer{Host: addr, Community: "public", Profile: "canon"}, 0)
+	if err != nil || *c.Total != 1500 || *c.Color != 400 || *c.Mono != 1100 || c.Warning != "" {
+		t.Fatalf("%+v %v", c, err)
+	}
+}
+
+// Canon antiguo: sin contadores 106/109 se queda solo con el total.
+func TestCanonSinContadoresUsaTotal(t *testing.T) {
+	a, addr := agent(t, "1.3.6.1.4.1.1602.4.1", "Canon iR2020")
+	a.SetCounter(OIDMarkerLifeCount, 800)
+	c, err := Poll(store.Printer{Host: addr, Community: "public", Profile: "canon"}, 0)
+	if err != nil || *c.Total != 800 || c.Color != nil || c.Mono != nil {
+		t.Fatalf("%+v %v", c, err)
+	}
+}
+
+// Registros "id 01 04 valor32" como en el volcado público de una MFC-L8650CDW.
+func brotherBlob(recs map[byte]uint32) string {
+	var b []byte
+	for _, id := range []byte{0, 1, 2} {
+		if v, ok := recs[id]; ok {
+			b = append(b, id, 1, 4, byte(v>>24), byte(v>>16), byte(v>>8), byte(v))
+		}
+	}
+	return string(append(b, 0xFF, 0xFF, 0xFF, 0xFF))
+}
+
+const brotherBlobOID = ".1.3.6.1.4.1.2435.2.3.9.4.2.1.5.5.10.0"
+
+func TestDetectBrotherColorAndPoll(t *testing.T) {
+	a, addr := agent(t, "1.3.6.1.4.1.2435.2.3.9.1", `Brother NC-8300h, Firmware Ver.1.20, MODEL="MFC-L8650CDW"`)
+	a.SetCounter(OIDMarkerLifeCount, 8698)
+	a.SetString(brotherBlobOID, brotherBlob(map[byte]uint32{0: 8698, 1: 3626, 2: 5072}))
+	d, err := Detect(addr, "public", 0)
+	if err != nil || d.Profile.ID != "brother" || d.Profile.Verified {
+		t.Fatalf("%+v %v", d, err)
+	}
+	c, err := Poll(store.Printer{Host: addr, Community: "public", Profile: "brother"}, 0)
+	if err != nil || *c.Total != 8698 || *c.Color != 5072 || *c.Mono != 3626 || c.Warning != "" {
+		t.Fatalf("%+v %v", c, err)
+	}
+}
+
+func TestBrotherMonocromo(t *testing.T) {
+	a, addr := agent(t, "1.3.6.1.4.1.2435.2.3.9.1", `Brother NC-8300h, MODEL="HL-L2350DW"`)
+	a.SetCounter(OIDMarkerLifeCount, 500)
+	a.SetString(brotherBlobOID, brotherBlob(map[byte]uint32{0: 500, 1: 500}))
+	c, err := Poll(store.Printer{Host: addr, Community: "public", Profile: "brother"}, 0)
+	if err != nil || *c.Total != 500 || c.Color != nil || *c.Mono != 500 {
+		t.Fatalf("%+v %v", c, err)
+	}
+}
+
+// Sin el bloque propietario (modelo/firmware distinto) queda el total estándar.
+func TestBrotherSinBloque(t *testing.T) {
+	a, addr := agent(t, "1.3.6.1.4.1.2435.2.3.9.1", "Brother HL-1110")
+	a.SetCounter(OIDMarkerLifeCount, 42)
+	c, err := Poll(store.Printer{Host: addr, Community: "public", Profile: "brother"}, 0)
+	if err != nil || *c.Total != 42 || c.Color != nil || c.Mono != nil {
+		t.Fatalf("%+v %v", c, err)
+	}
+}
+
+func TestDetectHPInyeccionSoloTotal(t *testing.T) {
+	a, addr := agent(t, "1.3.6.1.4.1.11.2.3.9.1", "HP DeskJet 2700 series")
+	a.SetCounter(OIDMarkerLifeCount, 77)
+	c, err := Poll(store.Printer{Host: addr, Community: "public", Profile: "hp"}, 0)
+	if err != nil || *c.Total != 77 || c.Color != nil || c.Mono != nil {
+		t.Fatalf("%+v %v", c, err)
 	}
 }

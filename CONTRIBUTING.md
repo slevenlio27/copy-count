@@ -6,7 +6,7 @@
 
 ## Formas de ayudar
 
-- **Probar tu impresora** y añadir sus OID a la [lista de compatibilidad](docs/compatibilidad.md). Es la contribución más útil ahora mismo.
+- **Probar tu impresora** (sobre todo **HP, Brother y Canon**, cuyos perfiles aún no están verificados en hardware real; ver [perfiles comunitarios](docs/perfiles-comunitarios.md)) y añadir sus OID a la [lista de compatibilidad](docs/compatibilidad.md). Es la contribución más útil ahora mismo.
 - **Reportar un error** con la plantilla de [issue](https://github.com/slevenlio27/copy-count/issues/new/choose).
 - **Proponer una mejora** con la plantilla de funcionalidad.
 - **Mejorar la documentación**: corregir textos, aclarar pasos o traducir.
