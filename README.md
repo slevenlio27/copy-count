@@ -47,6 +47,8 @@ Abre el panel, agrega tus impresoras y listo. Para conectarlas por SNMP o para c
 
 Por defecto el panel solo escucha en tu propio equipo y **no tiene contraseña**: no lo expongas a Internet.
 
+Con **Reportes → Recibos por cliente** (o `copy-count receipt`) generas un recibo en PDF por cliente según sus copias a color y en blanco y negro; ver la [guía de usuario](docs/guia-usuario.md).
+
 ## Actualizaciones
 
 Copy Count consulta en GitHub si hay una versión nueva y lo avisa en la barra superior. En **Ajustes → Actualizaciones** un administrador puede instalarla con un clic: se descarga el archivo oficial de su sistema, se verifica su suma SHA-256 (`checksums.txt` del release), se reemplaza el programa y se reinicia; los datos no se tocan. Se puede desactivar la búsqueda automática en esa misma sección. Si el programa está instalado en una carpeta sin permiso de escritura (por ejemplo, el paquete .deb/.rpm como servicio), el panel lo indica y hay que actualizar con el paquete nuevo.
