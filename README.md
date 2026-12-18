@@ -23,7 +23,7 @@ Cuenta cuántas copias imprimen tus impresoras, a color y en blanco y negro. Pen
 - Un solo ejecutable para Windows, macOS y Linux; datos en un archivo SQLite local
 - Código abierto, licencia MIT
 
-> Estado: versión 0.1. Consulta la [guía de usuario](docs/guia-usuario.md) para instalar y empezar.
+> Estado: versión 0.4.0. Consulta la [guía de usuario](docs/guia-usuario.md) para instalar y empezar.
 
 ## Instalación
 
